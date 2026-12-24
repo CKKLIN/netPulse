@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -588,6 +589,7 @@ fun NetPulseLiquidGlassScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
+                    var showMoreMenu by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -607,54 +609,17 @@ fun NetPulseLiquidGlassScreen(
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = NetPulseColors.TextPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        GlassIconButton(
-                            onClick = {
-                                if (!Settings.canDrawOverlays(context)) {
-                                    openOverlayPermissionSettings(context)
-                                } else {
-                                    val next = !floatingEnabled
-                                    FloatingBallController.setEnabled(context, next)
-                                    floatingEnabled = next
-                                    Toast.makeText(
-                                        context,
-                                        if (next) "后台悬浮球已开启" else "后台悬浮球已关闭",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            icon = Icons.Rounded.PictureInPictureAlt,
-                            contentDescription = "后台悬浮球",
-                            tint = if (hasOverlayPermission && floatingEnabled) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        GlassIconButton(
-                            onClick = { showLogSheet = true },
-                            icon = Icons.Rounded.BugReport,
-                            contentDescription = "运行日志",
-                            tint = NetPulseColors.LogoBrown
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         GlassIconButton(
                             onClick = { showGuide = true },
                             icon = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = "使用指南",
                             tint = NetPulseColors.LogoAmberDeep
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        GlassIconButton(
-                            onClick = { triggerManualUpdateCheck() },
-                            icon = Icons.Rounded.SystemUpdate,
-                            contentDescription = "检查更新",
-                            tint = if (availableRelease != null) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        GlassIconButton(
-                            onClick = { showCertSheet = true },
-                            icon = Icons.Rounded.Security,
-                            contentDescription = "CA 证书管理",
-                            tint = if (isCaInstalled) NetPulseColors.StatusSuccess else NetPulseColors.StatusError
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         GlassIconButton(
@@ -666,6 +631,113 @@ fun NetPulseLiquidGlassScreen(
                             contentDescription = "清空记录",
                             tint = NetPulseColors.TextSecondary
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box {
+                            GlassIconButton(
+                                onClick = { showMoreMenu = true },
+                                icon = Icons.Rounded.MoreVert,
+                                contentDescription = "更多功能",
+                                tint = NetPulseColors.TextPrimary
+                            )
+                            if (availableRelease != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 2.dp, end = 2.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(NetPulseColors.StatusSuccess)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMoreMenu,
+                                onDismissRequest = { showMoreMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isCaInstalled) "CA 证书管理（已安装）" else "CA 证书管理（未安装）",
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Security,
+                                            contentDescription = null,
+                                            tint = if (isCaInstalled) NetPulseColors.StatusSuccess else NetPulseColors.StatusError
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showCertSheet = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        val active = hasOverlayPermission && floatingEnabled
+                                        Text(
+                                            text = if (active) "后台悬浮球（已开启）" else "后台悬浮球（已关闭）",
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PictureInPictureAlt,
+                                            contentDescription = null,
+                                            tint = if (hasOverlayPermission && floatingEnabled) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        if (!Settings.canDrawOverlays(context)) {
+                                            openOverlayPermissionSettings(context)
+                                        } else {
+                                            val next = !floatingEnabled
+                                            FloatingBallController.setEnabled(context, next)
+                                            floatingEnabled = next
+                                            Toast.makeText(
+                                                context,
+                                                if (next) "后台悬浮球已开启" else "后台悬浮球已关闭",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("运行日志", fontSize = 14.sp) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BugReport,
+                                            contentDescription = null,
+                                            tint = NetPulseColors.LogoBrown
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showLogSheet = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (availableRelease != null) "检查更新（发现新版本）" else "检查更新",
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SystemUpdate,
+                                            contentDescription = null,
+                                            tint = if (availableRelease != null) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        triggerManualUpdateCheck()
+                                    }
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

@@ -17,8 +17,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
@@ -51,10 +53,17 @@ object UsageStatsReporter {
         val updatedAt: String = ""
     )
 
-    private data class RemoteFileState(
-        val sha: String?,
-        val payload: JSONObject?
+    private data class ReportTarget(
+        val provider: String,
+        val repo: String,
+        val token: String
     )
+
+    private sealed interface RemoteFileResult {
+        data object NotFound : RemoteFileResult
+        data class Found(val sha: String, val payload: JSONObject?) : RemoteFileResult
+        data class Error(val statusCode: Int, val detail: String) : RemoteFileResult
+    }
 
     fun reportLaunchAsync(context: Context) {
         if (reportedThisProcess) return
@@ -71,9 +80,12 @@ object UsageStatsReporter {
 
     private fun reportLaunchInternal(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val now = nowIso8601()
+        val now = nowFormatted()
         val deviceId = getOrCreateDeviceId(context, prefs)
-        val installedAt = prefs.getString(KEY_INSTALLED_AT, null)?.takeIf { it.isNotBlank() }
+        val installedAt = prefs.getString(KEY_INSTALLED_AT, null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::normalizeTimestamp)
+            ?.also { prefs.edit().putString(KEY_INSTALLED_AT, it).apply() }
             ?: now.also { prefs.edit().putString(KEY_INSTALLED_AT, it).apply() }
 
         val localLaunchCount = prefs.getInt(KEY_LAUNCH_COUNT, 0) + 1
@@ -88,22 +100,80 @@ object UsageStatsReporter {
             .putString(KEY_RECENT_LAUNCHES, JSONArray(localRecent).toString())
             .apply()
 
-        val token = BuildConfig.USAGE_STATS_TOKEN.trim()
-        val repo = BuildConfig.USAGE_STATS_REPO.trim()
-        if (token.isEmpty() || repo.isEmpty()) {
+        val targets = listOf(
+            ReportTarget("gitee", normalizeRepo(BuildConfig.USAGE_STATS_GITEE_REPO), BuildConfig.USAGE_STATS_GITEE_TOKEN.trim()),
+            ReportTarget("github", normalizeRepo(BuildConfig.USAGE_STATS_GITHUB_REPO), BuildConfig.USAGE_STATS_GITHUB_TOKEN.trim())
+        ).filter { it.token.isNotEmpty() && it.repo.isNotEmpty() }
+
+        if (targets.isEmpty()) {
             AppLogger.i(TAG, "Recorded local launch #$localLaunchCount for $deviceId (remote token not configured)")
             return
         }
 
         val appId = BuildConfig.USAGE_STATS_APP_ID
         val appVersion = BuildConfig.VERSION_NAME
-        val provider = BuildConfig.USAGE_STATS_PROVIDER.trim().lowercase(Locale.US)
         val branch = BuildConfig.USAGE_STATS_BRANCH.trim().ifEmpty { "main" }
         val filePath = "apps/$appId/devices/$deviceId.json"
+        val network = fetchNetworkInfo(now)
 
-        val remote = fetchRemoteFile(provider, repo, branch, filePath, token)
-        val remoteJson = remote.payload
-        val mergedInstalledAt = remoteJson?.optString("installedAt")?.takeIf { it.isNotBlank() } ?: installedAt
+        var anySynced = false
+        for (target in targets) {
+            runCatching {
+                reportToTarget(
+                    target = target,
+                    branch = branch,
+                    filePath = filePath,
+                    appId = appId,
+                    appVersion = appVersion,
+                    deviceId = deviceId,
+                    installedAt = installedAt,
+                    now = now,
+                    localLaunchCount = localLaunchCount,
+                    localRecent = localRecent,
+                    context = context,
+                    network = network,
+                    prefs = prefs,
+                    syncPrefs = !anySynced
+                )
+            }.onSuccess { synced ->
+                if (synced) anySynced = true
+            }.onFailure { err ->
+                AppLogger.w(TAG, "[${target.provider}] report error: ${err.message}")
+            }
+        }
+    }
+
+    private fun reportToTarget(
+        target: ReportTarget,
+        branch: String,
+        filePath: String,
+        appId: String,
+        appVersion: String,
+        deviceId: String,
+        installedAt: String,
+        now: String,
+        localLaunchCount: Int,
+        localRecent: List<String>,
+        context: Context,
+        network: NetworkInfo,
+        prefs: android.content.SharedPreferences,
+        syncPrefs: Boolean
+    ): Boolean {
+        val (remoteSha, remoteJson) = when (
+            val remote = fetchRemoteFile(target.provider, target.repo, branch, filePath, target.token)
+        ) {
+            is RemoteFileResult.Found -> remote.sha to remote.payload
+            RemoteFileResult.NotFound -> null to null
+            is RemoteFileResult.Error -> {
+                AppLogger.w(TAG, "[${target.provider}] skipped upload (${remote.statusCode}): ${remote.detail}")
+                return false
+            }
+        }
+
+        val mergedInstalledAt = remoteJson?.optString("installedAt")
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::normalizeTimestamp)
+            ?: installedAt
         val mergedLaunchCount = if (remoteJson != null) {
             maxOf(localLaunchCount, remoteJson.optInt("launchCount", 0) + 1)
         } else {
@@ -115,7 +185,14 @@ object UsageStatsReporter {
             remote = remoteJson?.optJSONArray("recentLaunches")
         )
 
-        val network = fetchNetworkInfo(now)
+        if (syncPrefs && remoteJson != null) {
+            prefs.edit()
+                .putString(KEY_INSTALLED_AT, mergedInstalledAt)
+                .putInt(KEY_LAUNCH_COUNT, mergedLaunchCount)
+                .putString(KEY_RECENT_LAUNCHES, JSONArray(mergedRecent).toString())
+                .apply()
+        }
+
         val payload = buildPayload(
             appId = appId,
             appVersion = appVersion,
@@ -128,27 +205,28 @@ object UsageStatsReporter {
             network = network
         )
 
-        val commitMsg = if (remote.sha == null) {
+        val commitMsg = if (remoteSha == null) {
             "stats($appId): register device $deviceId"
         } else {
             "stats($appId): ping $deviceId ($appVersion)"
         }
 
         val ok = uploadRemoteFile(
-            provider = provider,
-            repo = repo,
+            provider = target.provider,
+            repo = target.repo,
             branch = branch,
             filePath = filePath,
-            token = token,
-            sha = remote.sha,
+            token = target.token,
+            sha = remoteSha,
             commitMessage = commitMsg,
             jsonContent = payload.toString(2) + "\n"
         )
         if (ok) {
-            AppLogger.i(TAG, "Uploaded usage stats ($commitMsg)")
+            AppLogger.i(TAG, "[${target.provider}] Uploaded usage stats ($commitMsg)")
         } else {
-            AppLogger.w(TAG, "Failed to upload usage stats ($commitMsg)")
+            AppLogger.w(TAG, "[${target.provider}] Failed to upload usage stats ($commitMsg)")
         }
+        return ok
     }
 
     private fun buildPayload(
@@ -222,42 +300,82 @@ object UsageStatsReporter {
         return hash
     }
 
-    private fun sha256Hex(input: String): String {
+    internal fun sha256Hex(input: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(input.toByteArray(StandardCharsets.UTF_8))
         return digest.joinToString("") { "%02x".format(Locale.US, it) }
     }
 
-    private fun nowIso8601(): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-        return fmt.format(Date())
+    internal fun normalizeRepo(raw: String): String {
+        return raw.trim()
+            .removePrefix("https://github.com/")
+            .removePrefix("https://gitee.com/")
+            .trim('/')
+            .removeSuffix(".git")
+            .trim('/')
+    }
+
+    private val TIME_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+
+    internal fun nowFormatted(): String {
+        return LocalDateTime.now().format(TIME_FORMATTER)
+    }
+
+    internal fun normalizeTimestamp(ts: String): String {
+        val trimmed = ts.trim()
+        if (trimmed.isEmpty()) return trimmed
+        return runCatching {
+            LocalDateTime.parse(trimmed, TIME_FORMATTER).format(TIME_FORMATTER)
+        }.recoverCatching {
+            OffsetDateTime.parse(trimmed)
+                .atZoneSameInstant(ZoneId.systemDefault())
+                .toLocalDateTime()
+                .format(TIME_FORMATTER)
+        }.getOrDefault(trimmed)
+    }
+
+    internal fun parseTimestampMillis(ts: String): Long {
+        return runCatching {
+            LocalDateTime.parse(ts, TIME_FORMATTER)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        }.recoverCatching {
+            OffsetDateTime.parse(ts).toInstant().toEpochMilli()
+        }.getOrDefault(0L)
     }
 
     private fun loadRecentLaunches(rawJson: String?): MutableList<String> {
         if (rawJson.isNullOrBlank()) return mutableListOf()
         return runCatching {
             val arr = JSONArray(rawJson)
-            MutableList(arr.length()) { idx -> arr.optString(idx) }
+            MutableList(arr.length()) { idx -> normalizeTimestamp(arr.optString(idx)) }
                 .filter { it.isNotBlank() }
                 .toMutableList()
         }.getOrDefault(mutableListOf())
     }
 
-    private fun mergeRecentLaunches(
+    internal fun mergeRecentLaunches(
         now: String,
         local: List<String>,
         remote: JSONArray?
     ): List<String> {
         val merged = linkedSetOf<String>()
-        merged.add(now)
-        local.forEach { if (it.isNotBlank()) merged.add(it) }
+        merged.add(normalizeTimestamp(now))
+        local.forEach { item ->
+            val norm = normalizeTimestamp(item)
+            if (norm.isNotBlank()) merged.add(norm)
+        }
         if (remote != null) {
             for (i in 0 until remote.length()) {
-                val item = remote.optString(i)
-                if (item.isNotBlank()) merged.add(item)
+                val norm = normalizeTimestamp(remote.optString(i))
+                if (norm.isNotBlank()) merged.add(norm)
             }
         }
-        return merged.sortedDescending().take(MAX_RECENT_LAUNCHES)
+        return merged
+            .sortedByDescending { ts -> parseTimestampMillis(ts) }
+            .take(MAX_RECENT_LAUNCHES)
     }
 
     private fun fetchNetworkInfo(now: String): NetworkInfo {
@@ -297,7 +415,7 @@ object UsageStatsReporter {
         branch: String,
         filePath: String,
         token: String
-    ): RemoteFileState {
+    ): RemoteFileResult {
         return runCatching {
             val url = if (provider == "gitee") {
                 "https://gitee.com/api/v5/repos/$repo/contents/$filePath?ref=$branch&access_token=$token"
@@ -313,11 +431,20 @@ object UsageStatsReporter {
                 )
             }
             val (code, body) = httpRequest("GET", url, headers, null)
-            if (code !in 200..299 || body.isBlank()) {
-                return RemoteFileState(null, null)
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                return RemoteFileResult.NotFound
             }
-            val json = JSONObject(body)
-            val sha = json.optString("sha").takeIf { it.isNotBlank() } ?: return RemoteFileState(null, null)
+            if (code !in 200..299) {
+                return RemoteFileResult.Error(code, body.take(200))
+            }
+            // Gitee returns "[]" (empty JSON array) when the file does not exist
+            val trimmed = body.trim()
+            if (trimmed.isEmpty() || trimmed == "[]") {
+                return RemoteFileResult.NotFound
+            }
+            val json = JSONObject(trimmed)
+            val sha = json.optString("sha").takeIf { it.isNotBlank() }
+                ?: return RemoteFileResult.NotFound
             val encoded = json.optString("content").replace("\n", "").replace("\r", "")
             val decodedPayload = if (encoded.isNotBlank()) {
                 runCatching {
@@ -327,8 +454,10 @@ object UsageStatsReporter {
             } else {
                 null
             }
-            RemoteFileState(sha, decodedPayload)
-        }.getOrDefault(RemoteFileState(null, null))
+            RemoteFileResult.Found(sha, decodedPayload)
+        }.getOrElse { err ->
+            RemoteFileResult.Error(-1, err.message ?: err.javaClass.simpleName)
+        }
     }
 
     private fun uploadRemoteFile(
