@@ -8,6 +8,8 @@ target/
 build/
 **/build/
 local.properties
+*.jks
+*.keystore
 *.iml
 .idea/
 *.hprof

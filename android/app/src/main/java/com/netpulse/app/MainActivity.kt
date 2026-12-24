@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.*
@@ -95,7 +96,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Palette derived directly from the NetPulse Kangaroo Logo (golden amber, cream, warm brown) + pure white
-private object NetPulseColors {
+internal object NetPulseColors {
     val CanvasTop = Color(0xFFFFFDF9)
     val CanvasBottom = Color(0xFFFFF6E3)
     val LogoAmber = Color(0xFFE8A642)
@@ -326,6 +327,67 @@ fun NetPulseLiquidGlassScreen(
     var captures by remember { mutableStateOf<List<CaptureItem>>(emptyList()) }
     var tlsFailedUids by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var selectedItem by remember { mutableStateOf<CaptureItem?>(null) }
+
+    val updaterScope = rememberCoroutineScope()
+    var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadedApkFile by remember { mutableStateOf<java.io.File?>(null) }
+    var needInstallPermission by remember { mutableStateOf(false) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+    var updateFallbackUrl by remember { mutableStateOf(AppUpdater.releasesPageUrl()) }
+
+    fun triggerManualUpdateCheck() {
+        if (isCheckingUpdate || isDownloadingUpdate) {
+            showUpdateDialog = true
+            return
+        }
+        if (availableRelease != null) {
+            updateError = null
+            showUpdateDialog = true
+            return
+        }
+        isCheckingUpdate = true
+        updateError = null
+        showUpdateDialog = true
+        updaterScope.launch {
+            when (val res = AppUpdater.checkForUpdate()) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    availableRelease = res.release
+                    updateFallbackUrl = res.release.htmlUrl
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    showUpdateDialog = false
+                    Toast.makeText(
+                        context,
+                        "当前已是最新版本 v${res.currentVersion}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is UpdateCheckResult.Error -> {
+                    updateError = res.message
+                    updateFallbackUrl = res.fallbackUrl
+                }
+            }
+            isCheckingUpdate = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (AppUpdater.shouldAutoCheck(context)) {
+            AppUpdater.markAutoChecked(context)
+            val res = AppUpdater.checkForUpdate()
+            if (res is UpdateCheckResult.UpdateAvailable) {
+                availableRelease = res.release
+                updateFallbackUrl = res.release.htmlUrl
+                if (!AppUpdater.isVersionIgnored(context, res.release.versionName)) {
+                    showUpdateDialog = true
+                }
+            }
+        }
+    }
 
     LaunchedEffect(previewCaptureId, captures) {
         if (previewCaptureId != null) {
@@ -579,6 +641,13 @@ fun NetPulseLiquidGlassScreen(
                             icon = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = "使用指南",
                             tint = NetPulseColors.LogoAmberDeep
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        GlassIconButton(
+                            onClick = { triggerManualUpdateCheck() },
+                            icon = Icons.Rounded.SystemUpdate,
+                            contentDescription = "检查更新",
+                            tint = if (availableRelease != null) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         GlassIconButton(
@@ -1052,6 +1121,72 @@ fun NetPulseLiquidGlassScreen(
 
     if (showLogSheet) {
         LogViewerSheet(onDismiss = { showLogSheet = false })
+    }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(
+            currentVersion = BuildConfig.VERSION_NAME,
+            release = availableRelease,
+            isChecking = isCheckingUpdate,
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = downloadProgress,
+            downloadedApk = downloadedApkFile,
+            needInstallPermission = needInstallPermission,
+            errorMessage = updateError,
+            fallbackUrl = updateFallbackUrl,
+            onStartDownload = { release ->
+                isDownloadingUpdate = true
+                downloadProgress = 0f
+                updateError = null
+                needInstallPermission = false
+                updaterScope.launch {
+                    when (val dl = AppUpdater.downloadApk(context, release) { p ->
+                        downloadProgress = p
+                    }) {
+                        is DownloadResult.Success -> {
+                            downloadedApkFile = dl.apkFile
+                            isDownloadingUpdate = false
+                            if (AppUpdater.canInstallPackages(context)) {
+                                AppUpdater.installApk(context, dl.apkFile)
+                            } else {
+                                needInstallPermission = true
+                            }
+                        }
+                        is DownloadResult.Failure -> {
+                            isDownloadingUpdate = false
+                            updateError = dl.message
+                            updateFallbackUrl = dl.fallbackUrl
+                        }
+                    }
+                }
+            },
+            onInstallApk = { apkFile ->
+                if (AppUpdater.canInstallPackages(context)) {
+                    needInstallPermission = false
+                    if (!AppUpdater.installApk(context, apkFile)) {
+                        updateError = "无法调起系统安装器，请尝试通过浏览器下载安装"
+                    }
+                } else {
+                    needInstallPermission = true
+                    context.startActivity(AppUpdater.buildInstallPermissionIntent(context))
+                }
+            },
+            onOpenInstallPermission = {
+                context.startActivity(AppUpdater.buildInstallPermissionIntent(context))
+            },
+            onOpenBrowser = { url ->
+                AppUpdater.openUrlInBrowser(context, url)
+            },
+            onIgnoreVersion = { ver ->
+                AppUpdater.ignoreVersion(context, ver)
+                showUpdateDialog = false
+            },
+            onDismiss = {
+                if (!isDownloadingUpdate) {
+                    showUpdateDialog = false
+                }
+            }
+        )
     }
 
     if (showOverlayPrompt) {

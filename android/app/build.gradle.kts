@@ -11,12 +11,26 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-fun resolveConfig(key: String, default: String = ""): String {
-    val raw = localProps.getProperty(key)
+fun resolveRawConfig(key: String, default: String = ""): String {
+    return (project.findProperty(key)?.toString()
+        ?: localProps.getProperty(key)
         ?: System.getenv(key)
-        ?: default
-    return raw.replace("\\", "\\\\").replace("\"", "\\\"")
+        ?: default)
 }
+
+fun resolveConfig(key: String, default: String = ""): String {
+    return resolveRawConfig(key, default).replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
+val releaseStoreFilePath = resolveRawConfig("RELEASE_STORE_FILE", "")
+val releaseStorePassword = resolveRawConfig("RELEASE_STORE_PASSWORD", "")
+val releaseKeyAlias = resolveRawConfig("RELEASE_KEY_ALIAS", "")
+val releaseKeyPassword = resolveRawConfig("RELEASE_KEY_PASSWORD", "")
+val hasReleaseSigning = releaseStoreFilePath.isNotBlank() &&
+    file(releaseStoreFilePath).exists() &&
+    releaseStorePassword.isNotBlank() &&
+    releaseKeyAlias.isNotBlank() &&
+    releaseKeyPassword.isNotBlank()
 
 android {
     namespace = "com.netpulse.app"
@@ -26,22 +40,38 @@ android {
         applicationId = "com.netpulse.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolveRawConfig("APP_VERSION_CODE", "1").toIntOrNull() ?: 1
+        versionName = resolveRawConfig("APP_VERSION_NAME", "0.1.0")
 
+        buildConfigField("String", "GITHUB_UPDATE_REPO", "\"${resolveConfig("GITHUB_UPDATE_REPO", "CKKLIN/netPulse")}\"")
         buildConfigField("String", "USAGE_STATS_APP_ID", "\"netpulse\"")
-        buildConfigField("String", "USAGE_STATS_PROVIDER", "\"${resolveConfig("USAGE_STATS_PROVIDER", "github")}\"")
-        buildConfigField("String", "USAGE_STATS_REPO", "\"${resolveConfig("USAGE_STATS_REPO", "CKKLIN/Application-Usage-Statistics")}\"")
         buildConfigField("String", "USAGE_STATS_BRANCH", "\"${resolveConfig("USAGE_STATS_BRANCH", "main")}\"")
-        buildConfigField("String", "USAGE_STATS_TOKEN", "\"${resolveConfig("USAGE_STATS_TOKEN", "")}\"")
+        buildConfigField("String", "USAGE_STATS_GITHUB_REPO", "\"${resolveConfig("USAGE_STATS_GITHUB_REPO", "CKKLIN/Application-Usage-Statistics")}\"")
+        buildConfigField("String", "USAGE_STATS_GITHUB_TOKEN", "\"${resolveConfig("USAGE_STATS_GITHUB_TOKEN", "")}\"")
+        buildConfigField("String", "USAGE_STATS_GITEE_REPO", "\"${resolveConfig("USAGE_STATS_GITEE_REPO", "ckklin/application-usage-statistics")}\"")
+        buildConfigField("String", "USAGE_STATS_GITEE_TOKEN", "\"${resolveConfig("USAGE_STATS_GITEE_TOKEN", "")}\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -77,6 +107,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 val rustCoreDir = rootProject.file("../rust-core")
