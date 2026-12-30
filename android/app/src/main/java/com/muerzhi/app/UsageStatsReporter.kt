@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.content.Context
 import android.os.Build
@@ -31,7 +31,7 @@ import java.util.UUID
 object UsageStatsReporter {
     private const val TAG = "UsageStats"
     private const val SCHEMA_VERSION = "1.0.0"
-    private const val PREFS_NAME = "netpulse_usage_stats"
+    private const val PREFS_NAME = "muerzhi_usage_stats"
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_INSTALLED_AT = "installed_at"
     private const val KEY_LAUNCH_COUNT = "launch_count"
@@ -291,9 +291,9 @@ object UsageStatsReporter {
         }.getOrNull()
 
         val seed = if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
-            "netpulse:$androidId"
+            "muerzhi:$androidId"
         } else {
-            "netpulse:${UUID.randomUUID()}"
+            "muerzhi:${UUID.randomUUID()}"
         }
         val hash = sha256Hex(seed).substring(0, 16)
         prefs.edit().putString(KEY_DEVICE_ID, hash).apply()
@@ -515,7 +515,7 @@ object UsageStatsReporter {
             requestMethod = method
             connectTimeout = HTTP_TIMEOUT_MS
             readTimeout = HTTP_TIMEOUT_MS
-            setRequestProperty("User-Agent", "NetPulse/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "MUERZHI/${BuildConfig.VERSION_NAME}")
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
             if (body != null) {
                 doOutput = true

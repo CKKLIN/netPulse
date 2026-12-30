@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,14 +9,14 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 
-class NetPulseVpnService : VpnService() {
+class MuerzhiVpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
 
     companion object {
-        const val ACTION_START = "com.netpulse.app.START"
-        const val ACTION_STOP = "com.netpulse.app.STOP"
+        const val ACTION_START = "com.muerzhi.app.START"
+        const val ACTION_STOP = "com.muerzhi.app.STOP"
         const val EXTRA_ALLOWED_PACKAGES = "allowed_packages"
-        private const val CHANNEL_ID = "netpulse_capture"
+        private const val CHANNEL_ID = "muerzhi_capture"
         private const val NOTIF_ID = 1001
 
         @Volatile
@@ -65,7 +65,7 @@ class NetPulseVpnService : VpnService() {
         AppLogger.i("VPN", "Starting capture, allowedPackages=$allowedPackages, nativeLoaded=${NativeBridge.isLoaded}")
         ensureNotificationChannel()
         val notif = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("NetPulse 抓包运行中")
+            .setContentTitle("MUERZHI  扒手 抓包运行中")
             .setContentText("本地 Rust 引擎正在分析流量")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setOngoing(true)
@@ -73,7 +73,12 @@ class NetPulseVpnService : VpnService() {
         startForeground(NOTIF_ID, notif)
 
         if (NativeBridge.isLoaded) {
-            val initCode = NativeBridge.nativeInit(filesDir.absolutePath)
+            val initCode = if (NativeBridge.isEngineReady()) {
+                0
+            } else {
+                NativeBridge.nativeInit(filesDir.absolutePath)
+            }
+            BypassRuleStore.syncToNative(this)
             val port = NativeBridge.nativeStartProxy("127.0.0.1:0")
             AppLogger.i("VPN", "nativeInit=$initCode, proxyPort=$port")
             if (port > 0) {
@@ -90,7 +95,7 @@ class NetPulseVpnService : VpnService() {
 
     private fun buildVpnInterface(allowedPackages: List<String>): ParcelFileDescriptor? {
         val builder = Builder()
-            .setSession("NetPulse")
+            .setSession("MUERZHI  扒手")
             .addAddress("10.10.0.2", 32)
             .setMtu(1500)
 
@@ -134,7 +139,7 @@ class NetPulseVpnService : VpnService() {
         val mgr = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "NetPulse Capture Service",
+            "MUERZHI  扒手 抓包服务",
             NotificationManager.IMPORTANCE_LOW
         )
         mgr.createNotificationChannel(channel)

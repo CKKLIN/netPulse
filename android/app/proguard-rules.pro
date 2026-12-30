@@ -1,1 +1,1 @@
--keep class com.netpulse.app.NativeBridge { *; }
+-keep class com.muerzhi.app.NativeBridge { *; }

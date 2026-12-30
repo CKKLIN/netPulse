@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,14 +33,14 @@ class AppUpdaterTest {
               "body": "Fix TLS issue\nAdd auto updater",
               "assets": [
                 {
-                  "name": "NetPulse-v0.1.2.apk",
+                  "name": "MUERZHI-v0.1.2.apk",
                   "size": 12345678,
-                  "browser_download_url": "https://github.com/CKKLIN/netPulse/releases/download/v0.1.2/NetPulse-v0.1.2.apk"
+                  "browser_download_url": "https://github.com/CKKLIN/netPulse/releases/download/v0.1.2/MUERZHI-v0.1.2.apk"
                 },
                 {
-                  "name": "NetPulse-v0.1.2.apk.sha256",
+                  "name": "MUERZHI-v0.1.2.apk.sha256",
                   "size": 84,
-                  "browser_download_url": "https://github.com/CKKLIN/netPulse/releases/download/v0.1.2/NetPulse-v0.1.2.apk.sha256"
+                  "browser_download_url": "https://github.com/CKKLIN/netPulse/releases/download/v0.1.2/MUERZHI-v0.1.2.apk.sha256"
                 }
               ]
             }
@@ -50,7 +50,7 @@ class AppUpdaterTest {
         assertNotNull(release)
         assertEquals("v0.1.2", release?.tagName)
         assertEquals("0.1.2", release?.versionName)
-        assertEquals("NetPulse-v0.1.2.apk", release?.apkName)
+        assertEquals("MUERZHI-v0.1.2.apk", release?.apkName)
         assertEquals(12345678L, release?.apkSizeBytes)
         assertTrue(release?.sha256Url?.endsWith(".sha256") == true)
     }

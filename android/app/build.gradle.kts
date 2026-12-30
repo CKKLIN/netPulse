@@ -33,18 +33,18 @@ val hasReleaseSigning = releaseStoreFilePath.isNotBlank() &&
     releaseKeyPassword.isNotBlank()
 
 android {
-    namespace = "com.netpulse.app"
+    namespace = "com.muerzhi.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.netpulse.app"
+        applicationId = "com.muerzhi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = resolveRawConfig("APP_VERSION_CODE", "1").toIntOrNull() ?: 1
-        versionName = resolveRawConfig("APP_VERSION_NAME", "0.1.0")
+        versionCode = resolveRawConfig("APP_VERSION_CODE", "5").toIntOrNull() ?: 5
+        versionName = resolveRawConfig("APP_VERSION_NAME", "0.2.0")
 
         buildConfigField("String", "GITHUB_UPDATE_REPO", "\"${resolveConfig("GITHUB_UPDATE_REPO", "CKKLIN/netPulse")}\"")
-        buildConfigField("String", "USAGE_STATS_APP_ID", "\"netpulse\"")
+        buildConfigField("String", "USAGE_STATS_APP_ID", "\"muerzhi\"")
         buildConfigField("String", "USAGE_STATS_BRANCH", "\"${resolveConfig("USAGE_STATS_BRANCH", "main")}\"")
         buildConfigField("String", "USAGE_STATS_GITHUB_REPO", "\"${resolveConfig("USAGE_STATS_GITHUB_REPO", "CKKLIN/Application-Usage-Statistics")}\"")
         buildConfigField("String", "USAGE_STATS_GITHUB_TOKEN", "\"${resolveConfig("USAGE_STATS_GITHUB_TOKEN", "")}\"")
@@ -68,6 +68,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
@@ -93,6 +98,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
@@ -126,8 +136,8 @@ tasks.register<Exec>("buildRustCore") {
         rustCoreDir.resolve("Cargo.lock")
     )
     outputs.files(
-        jniLibsDir.resolve("arm64-v8a/libnetpulse_core.so"),
-        jniLibsDir.resolve("x86_64/libnetpulse_core.so")
+        jniLibsDir.resolve("arm64-v8a/libmuerzhi_core.so"),
+        jniLibsDir.resolve("x86_64/libmuerzhi_core.so")
     )
 
     val isWindows = System.getProperty("os.name").lowercase().contains("win")

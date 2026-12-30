@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +22,12 @@ data class CaptureItem(
     val reqBodyRef: SlabRef?,
     val resBodyRef: SlabRef?
 ) {
+    val isBypass: Boolean
+        get() = protocol.equals("BYPASS", ignoreCase = true)
+
+    val isTlsFailure: Boolean
+        get() = protocol.equals("TLS-ERR", ignoreCase = true)
+
     val fullUrl: String
         get() = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
             path.removePrefix("http://").removePrefix("https://")
@@ -32,7 +38,7 @@ data class CaptureItem(
         get() = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
             path
         } else {
-            "${if (protocol.equals("HTTPS", ignoreCase = true)) "https" else "http"}://$host$path"
+            "${if (protocol.equals("HTTPS", ignoreCase = true) || isBypass || isTlsFailure) "https" else "http"}://$host$path"
         }
     val contentType: String
         get() = resHeaders.firstOrNull { it.first.equals("content-type", ignoreCase = true) }?.second.orEmpty()
@@ -56,7 +62,7 @@ object NativeBridge {
 
     init {
         try {
-            System.loadLibrary("netpulse_core")
+            System.loadLibrary("muerzhi_core")
             isLoaded = true
         } catch (_: UnsatisfiedLinkError) {
             isLoaded = false
@@ -64,6 +70,7 @@ object NativeBridge {
     }
 
     external fun nativeInit(dataDir: String): Int
+    external fun nativeIsInitialized(): Boolean
     external fun nativeStartProxy(bindAddr: String): Int
     external fun nativeStop()
     external fun nativeGetCaPem(): String
@@ -74,6 +81,15 @@ object NativeBridge {
     external fun nativeClearCaptures()
     external fun nativeDecryptWeChatVideo(data: ByteArray, decodeKey: String): ByteArray
     external fun nativeGetTlsFailedUidsJson(): String
+    external fun nativeSetBypassDomainsJson(domainsJson: String)
+    external fun nativeGetBypassDomainsJson(): String
+    external fun nativeGetAutoBypassDomainsJson(): String
+    external fun nativeSetAutoBypassEnabled(enabled: Boolean)
+    external fun nativeIsAutoBypassEnabled(): Boolean
+    external fun nativeClearAutoBypass()
+    external fun nativeRemoveAutoBypass(host: String)
+
+    fun isEngineReady(): Boolean = isLoaded && runCatching { nativeIsInitialized() }.getOrDefault(false)
 
     fun getTlsFailedUids(): Set<Int> {
         if (!isLoaded) return emptySet()
@@ -85,6 +101,43 @@ object NativeBridge {
                 }
             }
         }.getOrDefault(emptySet())
+    }
+
+    fun setManualBypassDomains(domains: List<String>) {
+        if (!isLoaded) return
+        runCatching {
+            nativeSetBypassDomainsJson(JSONArray(domains).toString())
+        }
+    }
+
+    fun getManualBypassDomains(): List<String> {
+        if (!isLoaded) return emptyList()
+        return parseStringArrayJson(runCatching { nativeGetBypassDomainsJson() }.getOrDefault("[]"))
+    }
+
+    fun getAutoBypassDomains(): List<String> {
+        if (!isLoaded) return emptyList()
+        return parseStringArrayJson(runCatching { nativeGetAutoBypassDomainsJson() }.getOrDefault("[]"))
+    }
+
+    fun setAutoBypassEnabled(enabled: Boolean) {
+        if (!isLoaded) return
+        runCatching { nativeSetAutoBypassEnabled(enabled) }
+    }
+
+    fun isAutoBypassEnabled(): Boolean {
+        if (!isLoaded) return true
+        return runCatching { nativeIsAutoBypassEnabled() }.getOrDefault(true)
+    }
+
+    fun clearAutoBypassDomains() {
+        if (!isLoaded) return
+        runCatching { nativeClearAutoBypass() }
+    }
+
+    fun removeAutoBypassDomain(host: String) {
+        if (!isLoaded) return
+        runCatching { nativeRemoveAutoBypass(host) }
     }
 
     fun listCaptures(limit: Int = 200, filter: String = ""): List<CaptureItem> {
@@ -115,6 +168,18 @@ object NativeBridge {
             )
         }
         return result
+    }
+
+    private fun parseStringArrayJson(raw: String): List<String> {
+        return runCatching {
+            val arr = JSONArray(raw)
+            ArrayList<String>(arr.length()).apply {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i).trim()
+                    if (item.isNotEmpty()) add(item)
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun parseHeaders(arr: JSONArray?): List<Pair<String, String>> {

@@ -101,6 +101,15 @@ impl CaptureStore {
         guard.push_back(summary);
     }
 
+    pub fn update_tunnel_stats(&self, id: u64, latency_ms: u64, req_size: u64, res_size: u64) {
+        let mut guard = self.summaries.lock();
+        if let Some(entry) = guard.iter_mut().rev().find(|item| item.id == id) {
+            entry.latency_ms = latency_ms;
+            entry.req_size = req_size;
+            entry.res_size = res_size;
+        }
+    }
+
     pub fn list_recent(&self, limit: usize, filter: Option<&str>) -> Vec<CaptureSummary> {
         let guard = self.summaries.lock();
         let needle = filter.map(|s| s.trim().to_ascii_lowercase());
@@ -154,17 +163,17 @@ mod tests {
 
     #[test]
     fn slab_writes_and_reads_on_demand() {
-        let temp_dir = std::env::temp_dir().join("netpulse_storage_test");
+        let temp_dir = std::env::temp_dir().join("muerzhi_storage_test");
         let store = CaptureStore::open(&temp_dir, 100).unwrap();
-        let r = store.write_payload(b"hello netpulse payload").unwrap().unwrap();
+        let r = store.write_payload(b"hello muerzhi payload").unwrap().unwrap();
         let read_back = store.read_payload(r, 1024).unwrap();
-        assert_eq!(read_back, b"hello netpulse payload");
+        assert_eq!(read_back, b"hello muerzhi payload");
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn search_matches_full_url_and_query_params() {
-        let temp_dir = std::env::temp_dir().join("netpulse_search_test");
+        let temp_dir = std::env::temp_dir().join("muerzhi_search_test");
         let store = CaptureStore::open(&temp_dir, 100).unwrap();
         store.push_summary(CaptureSummary {
             id: 1,
@@ -178,7 +187,7 @@ mod tests {
             latency_ms: 12,
             req_size: 100,
             res_size: 200,
-            req_headers: vec![("User-Agent".into(), "NetPulse/1.0".into())],
+            req_headers: vec![("User-Agent".into(), "MUERZHI/1.0".into())],
             res_headers: vec![],
             req_body_ref: None,
             res_body_ref: None,

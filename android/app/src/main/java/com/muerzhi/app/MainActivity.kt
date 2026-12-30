@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -96,8 +97,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Palette derived directly from the NetPulse Kangaroo Logo (golden amber, cream, warm brown) + pure white
-internal object NetPulseColors {
+// Palette derived directly from the MUERZHI  扒手 Kangaroo Logo (golden amber, cream, warm brown) + pure white
+internal object MuerzhiColors {
     val CanvasTop = Color(0xFFFFFDF9)
     val CanvasBottom = Color(0xFFFFF6E3)
     val LogoAmber = Color(0xFFE8A642)
@@ -161,26 +162,27 @@ class MainActivity : ComponentActivity() {
         )
         if (NativeBridge.isLoaded) {
             NativeBridge.nativeInit(filesDir.absolutePath)
+            BypassRuleStore.syncToNative(this)
         }
 
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
-                    primary = NetPulseColors.LogoAmber,
+                    primary = MuerzhiColors.LogoAmber,
                     onPrimary = Color.White,
-                    background = NetPulseColors.CanvasTop,
+                    background = MuerzhiColors.CanvasTop,
                     surface = Color.White,
-                    onBackground = NetPulseColors.TextPrimary,
-                    onSurface = NetPulseColors.TextPrimary
+                    onBackground = MuerzhiColors.TextPrimary,
+                    onSurface = MuerzhiColors.TextPrimary
                 )
             ) {
-                NetPulseLiquidGlassScreen(
+                MuerzhiLiquidGlassScreen(
                     previewCaptureId = previewCaptureIdState.value,
                     onConsumePreviewCaptureId = { previewCaptureIdState.value = null },
                     onToggleCapture = { running, selectedApps ->
                         if (running) {
-                            val stopIntent = Intent(this, NetPulseVpnService::class.java).apply {
-                                action = NetPulseVpnService.ACTION_STOP
+                            val stopIntent = Intent(this, MuerzhiVpnService::class.java).apply {
+                                action = MuerzhiVpnService.ACTION_STOP
                             }
                             startService(stopIntent)
                         } else {
@@ -195,7 +197,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onUpdatePackages = { apps ->
                         val pkgs = ArrayList(apps.map { it.packageName })
-                        if (NetPulseVpnService.isRunning) {
+                        if (MuerzhiVpnService.isRunning) {
                             startVpnService(pkgs)
                         }
                     },
@@ -237,10 +239,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startVpnService(allowedPackages: ArrayList<String>) {
-        val intent = Intent(this, NetPulseVpnService::class.java).apply {
-            action = NetPulseVpnService.ACTION_START
+        val intent = Intent(this, MuerzhiVpnService::class.java).apply {
+            action = MuerzhiVpnService.ACTION_START
             if (allowedPackages.isNotEmpty()) {
-                putStringArrayListExtra(NetPulseVpnService.EXTRA_ALLOWED_PACKAGES, allowedPackages)
+                putStringArrayListExtra(MuerzhiVpnService.EXTRA_ALLOWED_PACKAGES, allowedPackages)
             }
         }
         startForegroundService(intent)
@@ -248,7 +250,7 @@ class MainActivity : ComponentActivity() {
 
     private fun installCaCertificate() {
         if (!NativeBridge.isLoaded) {
-            Toast.makeText(this, "Rust 内核未加载 (需先编译 libnetpulse_core.so)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Rust 内核未加载 (需先编译 libmuerzhi_core.so)", Toast.LENGTH_SHORT).show()
             return
         }
         val pem = NativeBridge.nativeGetCaPem()
@@ -257,7 +259,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val intent = KeyChain.createInstallIntent().apply {
-            putExtra(KeyChain.EXTRA_NAME, "NetPulse Root CA")
+            putExtra(KeyChain.EXTRA_NAME, "MUERZHI Root CA")
             putExtra(KeyChain.EXTRA_CERTIFICATE, pem.toByteArray(Charsets.UTF_8))
         }
         startActivity(intent)
@@ -271,16 +273,16 @@ class MainActivity : ComponentActivity() {
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
-    fillColor: Color = NetPulseColors.GlassFill,
+    fillColor: Color = MuerzhiColors.GlassFill,
     elevation: Dp = 10.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val borderBrush = remember {
         Brush.linearGradient(
             colors = listOf(
-                NetPulseColors.GlassBorderTop,
+                MuerzhiColors.GlassBorderTop,
                 Color.White.copy(alpha = 0.55f),
-                NetPulseColors.GlassBorderBottom
+                MuerzhiColors.GlassBorderBottom
             )
         )
     }
@@ -290,8 +292,8 @@ fun LiquidGlassCard(
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                ambientColor = NetPulseColors.LogoAmber.copy(alpha = 0.22f),
-                spotColor = NetPulseColors.LogoBrown.copy(alpha = 0.14f)
+                ambientColor = MuerzhiColors.LogoAmber.copy(alpha = 0.22f),
+                spotColor = MuerzhiColors.LogoBrown.copy(alpha = 0.14f)
             )
             .clip(shape)
             .background(fillColor)
@@ -301,7 +303,7 @@ fun LiquidGlassCard(
 }
 
 @Composable
-fun NetPulseLiquidGlassScreen(
+fun MuerzhiLiquidGlassScreen(
     previewCaptureId: Long?,
     onConsumePreviewCaptureId: () -> Unit,
     onToggleCapture: (Boolean, List<InstalledAppInfo>) -> Unit,
@@ -309,7 +311,7 @@ fun NetPulseLiquidGlassScreen(
     onInstallCa: () -> Unit
 ) {
     val context = LocalContext.current
-    var isRunning by remember { mutableStateOf(NetPulseVpnService.isRunning) }
+    var isRunning by remember { mutableStateOf(MuerzhiVpnService.isRunning) }
     var isProxyHealthy by remember { mutableStateOf(false) }
     var isCaInstalled by remember { mutableStateOf(false) }
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -324,6 +326,8 @@ fun NetPulseLiquidGlassScreen(
     var showGuide by remember { mutableStateOf(false) }
     var showCertSheet by remember { mutableStateOf(false) }
     var showLogSheet by remember { mutableStateOf(false) }
+    var showBypassSheet by remember { mutableStateOf(false) }
+    var bypassRuleCount by remember { mutableIntStateOf(0) }
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var captures by remember { mutableStateOf<List<CaptureItem>>(emptyList()) }
     var tlsFailedUids by remember { mutableStateOf<Set<Int>>(emptySet()) }
@@ -434,7 +438,7 @@ fun NetPulseLiquidGlassScreen(
 
     LaunchedEffect(filterText) {
         while (true) {
-            isRunning = NetPulseVpnService.isRunning
+            isRunning = MuerzhiVpnService.isRunning
             hasOverlayPermission = Settings.canDrawOverlays(context)
             floatingEnabled = FloatingBallController.isEnabled(context)
             isProxyHealthy = NativeBridge.isLoaded && NativeBridge.nativeIsProxyActive()
@@ -443,9 +447,11 @@ fun NetPulseLiquidGlassScreen(
                 isCaInstalled = withContext(Dispatchers.IO) { isCaCertificateInstalled(pem) }
                 captures = NativeBridge.listCaptures(limit = 300, filter = filterText)
                 tlsFailedUids = NativeBridge.getTlsFailedUids()
+                bypassRuleCount = BypassRuleStore.getManualDomains(context).size +
+                    NativeBridge.getAutoBypassDomains().size
             }
-            uptimeSec = if (isRunning && NetPulseVpnService.startedAtMs > 0L) {
-                (System.currentTimeMillis() - NetPulseVpnService.startedAtMs) / 1000L
+            uptimeSec = if (isRunning && MuerzhiVpnService.startedAtMs > 0L) {
+                (System.currentTimeMillis() - MuerzhiVpnService.startedAtMs) / 1000L
             } else {
                 0L
             }
@@ -468,6 +474,7 @@ fun NetPulseLiquidGlassScreen(
                 when (activeChip) {
                     "HTTPS" -> item.protocol.equals("HTTPS", ignoreCase = true)
                     "HTTP" -> item.protocol.equals("HTTP", ignoreCase = true)
+                    "透传" -> item.isBypass || item.isTlsFailure
                     "媒体" -> item.isImage || item.isVideo
                     "2xx" -> item.status in 200..299
                     "4xx/5xx" -> item.status >= 400
@@ -493,10 +500,10 @@ fun NetPulseLiquidGlassScreen(
     }
 
     val statusDotColor = when {
-        !NativeBridge.isLoaded -> NetPulseColors.StatusError
-        isRunning && isProxyHealthy -> NetPulseColors.StatusSuccess
-        isRunning && !isProxyHealthy -> NetPulseColors.StatusError
-        else -> NetPulseColors.LogoAmber
+        !NativeBridge.isLoaded -> MuerzhiColors.StatusError
+        isRunning && isProxyHealthy -> MuerzhiColors.StatusSuccess
+        isRunning && !isProxyHealthy -> MuerzhiColors.StatusError
+        else -> MuerzhiColors.LogoAmber
     }
     val statusText = when {
         !NativeBridge.isLoaded -> "异常 · 内核未加载"
@@ -504,8 +511,8 @@ fun NetPulseLiquidGlassScreen(
             val mins = uptimeSec / 60
             val secs = uptimeSec % 60
             val timeStr = "%02d:%02d".format(mins, secs)
-            val lockInfo = if (NetPulseVpnService.lockedPackages.isNotEmpty()) " · 仅抓指定应用" else ""
-            "正常运行中 · 端口 ${NetPulseVpnService.activePort} · $timeStr$lockInfo"
+            val lockInfo = if (MuerzhiVpnService.lockedPackages.isNotEmpty()) " · 仅抓指定应用" else ""
+            "正常运行中 · 端口 ${MuerzhiVpnService.activePort} · $timeStr$lockInfo"
         }
         isRunning && !isProxyHealthy -> "异常 · 代理端口未响应"
         else -> "待机中 · 内核就绪"
@@ -516,7 +523,7 @@ fun NetPulseLiquidGlassScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(NetPulseColors.CanvasTop, NetPulseColors.CanvasBottom)
+                    colors = listOf(MuerzhiColors.CanvasTop, MuerzhiColors.CanvasBottom)
                 )
             )
     ) {
@@ -529,7 +536,7 @@ fun NetPulseLiquidGlassScreen(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            NetPulseColors.LogoAmber.copy(alpha = 0.34f),
+                            MuerzhiColors.LogoAmber.copy(alpha = 0.34f),
                             Color.Transparent
                         )
                     ),
@@ -545,7 +552,7 @@ fun NetPulseLiquidGlassScreen(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            NetPulseColors.LogoCream.copy(alpha = 0.65f),
+                            MuerzhiColors.LogoCream.copy(alpha = 0.65f),
                             Color.Transparent
                         )
                     ),
@@ -561,7 +568,7 @@ fun NetPulseLiquidGlassScreen(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            NetPulseColors.LogoAmber.copy(alpha = 0.28f),
+                            MuerzhiColors.LogoAmber.copy(alpha = 0.28f),
                             Color.Transparent
                         )
                     ),
@@ -581,7 +588,7 @@ fun NetPulseLiquidGlassScreen(
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
-                fillColor = NetPulseColors.GlassFillStrong,
+                fillColor = MuerzhiColors.GlassFillStrong,
                 elevation = 12.dp
             ) {
                 Column(
@@ -596,19 +603,19 @@ fun NetPulseLiquidGlassScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.mipmap.ic_launcher),
-                            contentDescription = "NetPulse Logo",
+                            contentDescription = "MUERZHI  扒手 Logo",
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(NetPulseColors.LogoCream.copy(alpha = 0.45f))
+                                .background(MuerzhiColors.LogoCream.copy(alpha = 0.45f))
                                 .padding(2.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "NetPulse",
+                            text = "MUERZHI  扒手",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = NetPulseColors.TextPrimary,
+                            color = MuerzhiColors.TextPrimary,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -619,7 +626,7 @@ fun NetPulseLiquidGlassScreen(
                             onClick = { showGuide = true },
                             icon = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = "使用指南",
-                            tint = NetPulseColors.LogoAmberDeep
+                            tint = MuerzhiColors.LogoAmberDeep
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         GlassIconButton(
@@ -629,7 +636,7 @@ fun NetPulseLiquidGlassScreen(
                             },
                             icon = Icons.Rounded.DeleteOutline,
                             contentDescription = "清空记录",
-                            tint = NetPulseColors.TextSecondary
+                            tint = MuerzhiColors.TextSecondary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Box {
@@ -637,7 +644,7 @@ fun NetPulseLiquidGlassScreen(
                                 onClick = { showMoreMenu = true },
                                 icon = Icons.Rounded.MoreVert,
                                 contentDescription = "更多功能",
-                                tint = NetPulseColors.TextPrimary
+                                tint = MuerzhiColors.TextPrimary
                             )
                             if (availableRelease != null) {
                                 Box(
@@ -646,7 +653,7 @@ fun NetPulseLiquidGlassScreen(
                                         .padding(top = 2.dp, end = 2.dp)
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(NetPulseColors.StatusSuccess)
+                                        .background(MuerzhiColors.StatusSuccess)
                                 )
                             }
                             DropdownMenu(
@@ -664,12 +671,31 @@ fun NetPulseLiquidGlassScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Security,
                                             contentDescription = null,
-                                            tint = if (isCaInstalled) NetPulseColors.StatusSuccess else NetPulseColors.StatusError
+                                            tint = if (isCaInstalled) MuerzhiColors.StatusSuccess else MuerzhiColors.StatusError
                                         )
                                     },
                                     onClick = {
                                         showMoreMenu = false
                                         showCertSheet = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (bypassRuleCount > 0) "防断网旁路规则（${bypassRuleCount}条）" else "防断网旁路规则",
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SwapHoriz,
+                                            contentDescription = null,
+                                            tint = MuerzhiColors.LogoAmberDeep
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showBypassSheet = true
                                     }
                                 )
                                 DropdownMenuItem(
@@ -684,7 +710,7 @@ fun NetPulseLiquidGlassScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.PictureInPictureAlt,
                                             contentDescription = null,
-                                            tint = if (hasOverlayPermission && floatingEnabled) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
+                                            tint = if (hasOverlayPermission && floatingEnabled) MuerzhiColors.StatusSuccess else MuerzhiColors.TextSecondary
                                         )
                                     },
                                     onClick = {
@@ -709,7 +735,7 @@ fun NetPulseLiquidGlassScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.BugReport,
                                             contentDescription = null,
-                                            tint = NetPulseColors.LogoBrown
+                                            tint = MuerzhiColors.LogoBrown
                                         )
                                     },
                                     onClick = {
@@ -728,7 +754,7 @@ fun NetPulseLiquidGlassScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.SystemUpdate,
                                             contentDescription = null,
-                                            tint = if (availableRelease != null) NetPulseColors.StatusSuccess else NetPulseColors.TextSecondary
+                                            tint = if (availableRelease != null) MuerzhiColors.StatusSuccess else MuerzhiColors.TextSecondary
                                         )
                                     },
                                     onClick = {
@@ -757,7 +783,7 @@ fun NetPulseLiquidGlassScreen(
                         Text(
                             text = statusText,
                             fontSize = 11.sp,
-                            color = NetPulseColors.TextSecondary,
+                            color = MuerzhiColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -768,8 +794,8 @@ fun NetPulseLiquidGlassScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(
-                                    if (bgCaptureActive) NetPulseColors.StatusSuccess.copy(alpha = 0.14f)
-                                    else NetPulseColors.LogoAmber.copy(alpha = 0.16f)
+                                    if (bgCaptureActive) MuerzhiColors.StatusSuccess.copy(alpha = 0.14f)
+                                    else MuerzhiColors.LogoAmber.copy(alpha = 0.16f)
                                 )
                                 .clickable {
                                     if (!bgCaptureActive) {
@@ -800,7 +826,7 @@ fun NetPulseLiquidGlassScreen(
                                 text = if (bgCaptureActive) "✓ 后台抓包" else "开启后台抓包",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (bgCaptureActive) NetPulseColors.StatusSuccess else NetPulseColors.LogoAmberDeep
+                                color = if (bgCaptureActive) MuerzhiColors.StatusSuccess else MuerzhiColors.LogoAmberDeep
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -808,8 +834,8 @@ fun NetPulseLiquidGlassScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(
-                                    if (isCaInstalled) NetPulseColors.StatusSuccess.copy(alpha = 0.14f)
-                                    else NetPulseColors.StatusError.copy(alpha = 0.14f)
+                                    if (isCaInstalled) MuerzhiColors.StatusSuccess.copy(alpha = 0.14f)
+                                    else MuerzhiColors.StatusError.copy(alpha = 0.14f)
                                 )
                                 .clickable { showCertSheet = true }
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
@@ -818,7 +844,7 @@ fun NetPulseLiquidGlassScreen(
                                 text = if (isCaInstalled) "✓ 证书已装" else "⚠ 未装证书",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isCaInstalled) NetPulseColors.StatusSuccess else NetPulseColors.StatusError
+                                color = if (isCaInstalled) MuerzhiColors.StatusSuccess else MuerzhiColors.StatusError
                             )
                         }
                     }
@@ -831,7 +857,7 @@ fun NetPulseLiquidGlassScreen(
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = CircleShape,
-                fillColor = NetPulseColors.GlassFill,
+                fillColor = MuerzhiColors.GlassFill,
                 elevation = 6.dp
             ) {
                 Row(
@@ -843,7 +869,7 @@ fun NetPulseLiquidGlassScreen(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = NetPulseColors.LogoAmberDeep,
+                        tint = MuerzhiColors.LogoAmberDeep,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -851,7 +877,7 @@ fun NetPulseLiquidGlassScreen(
                         if (filterText.isEmpty()) {
                             Text(
                                 text = "搜索完整链接、参数、软件名...",
-                                color = NetPulseColors.TextSecondary.copy(alpha = 0.7f),
+                                color = MuerzhiColors.TextSecondary.copy(alpha = 0.7f),
                                 fontSize = 14.sp
                             )
                         }
@@ -860,10 +886,10 @@ fun NetPulseLiquidGlassScreen(
                             onValueChange = { filterText = it },
                             singleLine = true,
                             textStyle = TextStyle(
-                                color = NetPulseColors.TextPrimary,
+                                color = MuerzhiColors.TextPrimary,
                                 fontSize = 14.sp
                             ),
-                            cursorBrush = SolidColor(NetPulseColors.LogoAmberDeep),
+                            cursorBrush = SolidColor(MuerzhiColors.LogoAmberDeep),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -871,7 +897,7 @@ fun NetPulseLiquidGlassScreen(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "清除",
-                            tint = NetPulseColors.TextSecondary,
+                            tint = MuerzhiColors.TextSecondary,
                             modifier = Modifier
                                 .size(18.dp)
                                 .clickable { filterText = "" }
@@ -883,7 +909,7 @@ fun NetPulseLiquidGlassScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Pinned App Category Pill + Scrollable Protocol/Media/Status Filter Pills
-            val chips = listOf("全部", "媒体", "HTTPS", "HTTP", "2xx", "4xx/5xx")
+            val chips = listOf("全部", "媒体", "HTTPS", "HTTP", "透传", "2xx", "4xx/5xx")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -897,10 +923,10 @@ fun NetPulseLiquidGlassScreen(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (appSelected) NetPulseColors.LogoBrown else NetPulseColors.GlassFillStrong)
+                        .background(if (appSelected) MuerzhiColors.LogoBrown else MuerzhiColors.GlassFillStrong)
                         .border(
                             width = 1.dp,
-                            color = if (appSelected) NetPulseColors.LogoAmber else NetPulseColors.GlassBorderTop,
+                            color = if (appSelected) MuerzhiColors.LogoAmber else MuerzhiColors.GlassBorderTop,
                             shape = CircleShape
                         )
                         .clickable { showAppPicker = true }
@@ -917,7 +943,7 @@ fun NetPulseLiquidGlassScreen(
                         Icon(
                             imageVector = Icons.Rounded.Apps,
                             contentDescription = null,
-                            tint = if (appSelected) NetPulseColors.LogoCream else NetPulseColors.LogoAmberDeep,
+                            tint = if (appSelected) MuerzhiColors.LogoCream else MuerzhiColors.LogoAmberDeep,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -926,7 +952,7 @@ fun NetPulseLiquidGlassScreen(
                         text = appPillLabel,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (appSelected) Color.White else NetPulseColors.TextPrimary,
+                        color = if (appSelected) Color.White else MuerzhiColors.TextPrimary,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -936,7 +962,7 @@ fun NetPulseLiquidGlassScreen(
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = if (appSelected) NetPulseColors.LogoCream else NetPulseColors.TextSecondary,
+                        tint = if (appSelected) MuerzhiColors.LogoCream else MuerzhiColors.TextSecondary,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -953,11 +979,11 @@ fun NetPulseLiquidGlassScreen(
                     chips.forEach { label ->
                         val selected = activeChip == label
                         val bgColor by animateColorAsState(
-                            targetValue = if (selected) NetPulseColors.LogoAmber else NetPulseColors.GlassFill,
+                            targetValue = if (selected) MuerzhiColors.LogoAmber else MuerzhiColors.GlassFill,
                             label = "chipBg"
                         )
                         val textColor by animateColorAsState(
-                            targetValue = if (selected) Color.White else NetPulseColors.TextPrimary,
+                            targetValue = if (selected) Color.White else MuerzhiColors.TextPrimary,
                             label = "chipText"
                         )
                         Box(
@@ -966,8 +992,8 @@ fun NetPulseLiquidGlassScreen(
                                 .background(bgColor)
                                 .border(
                                     width = 1.dp,
-                                    color = if (selected) NetPulseColors.LogoAmberDeep.copy(alpha = 0.4f)
-                                    else NetPulseColors.GlassBorderTop,
+                                    color = if (selected) MuerzhiColors.LogoAmberDeep.copy(alpha = 0.4f)
+                                    else MuerzhiColors.GlassBorderTop,
                                     shape = CircleShape
                                 )
                                 .clickable { activeChip = label }
@@ -992,7 +1018,7 @@ fun NetPulseLiquidGlassScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(0xFFFFF0D9))
-                        .border(1.dp, NetPulseColors.LogoAmber.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                        .border(1.dp, MuerzhiColors.LogoAmber.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                         .clickable { showCertSheet = true }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1000,7 +1026,7 @@ fun NetPulseLiquidGlassScreen(
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
                         contentDescription = null,
-                        tint = NetPulseColors.LogoAmberDeep,
+                        tint = MuerzhiColors.LogoAmberDeep,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1008,7 +1034,7 @@ fun NetPulseLiquidGlassScreen(
                         text = "未检测到 CA 证书，HTTPS 将无法解密。点击导出并安装 →",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NetPulseColors.LogoBrown,
+                        color = MuerzhiColors.LogoBrown,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1028,7 +1054,7 @@ fun NetPulseLiquidGlassScreen(
                     LiquidGlassCard(
                         modifier = Modifier.fillMaxWidth(0.9f),
                         shape = RoundedCornerShape(30.dp),
-                        fillColor = NetPulseColors.GlassFillStrong,
+                        fillColor = MuerzhiColors.GlassFillStrong,
                         elevation = 14.dp
                     ) {
                         Column(
@@ -1039,11 +1065,11 @@ fun NetPulseLiquidGlassScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.mipmap.ic_launcher),
-                                contentDescription = "NetPulse",
+                                contentDescription = "MUERZHI  扒手",
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(NetPulseColors.LogoCream.copy(alpha = 0.35f))
+                                    .background(MuerzhiColors.LogoCream.copy(alpha = 0.35f))
                                     .padding(6.dp)
                             )
                             Spacer(modifier = Modifier.height(14.dp))
@@ -1051,16 +1077,16 @@ fun NetPulseLiquidGlassScreen(
                                 text = if (NativeBridge.isLoaded) "暂无匹配抓包记录" else "内核未加载",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = NetPulseColors.TextPrimary
+                                color = MuerzhiColors.TextPrimary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = if (NativeBridge.isLoaded)
                                     "可点击「全部软件」只抓特定应用或按软件分类；\n点击右上角「?」可查看完整使用指南。"
                                 else
-                                    "未检测到 libnetpulse_core.so，请先编译原生内核。",
+                                    "未检测到 libmuerzhi_core.so，请先编译原生内核。",
                                 fontSize = 13.sp,
-                                color = NetPulseColors.TextSecondary,
+                                color = MuerzhiColors.TextSecondary,
                                 lineHeight = 19.sp
                             )
                         }
@@ -1094,7 +1120,7 @@ fun NetPulseLiquidGlassScreen(
         ) {
             LiquidGlassCard(
                 shape = CircleShape,
-                fillColor = NetPulseColors.GlassFillStrong,
+                fillColor = MuerzhiColors.GlassFillStrong,
                 elevation = 16.dp
             ) {
                 Row(
@@ -1106,12 +1132,12 @@ fun NetPulseLiquidGlassScreen(
                             text = "${displayedCaptures.size} 条请求",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = NetPulseColors.TextSecondary
+                            color = MuerzhiColors.TextSecondary
                         )
                     }
 
                     val btnColor by animateColorAsState(
-                        targetValue = if (isRunning) NetPulseColors.StatusError else NetPulseColors.LogoAmber,
+                        targetValue = if (isRunning) MuerzhiColors.StatusError else MuerzhiColors.LogoAmber,
                         label = "dockBtn"
                     )
                     Surface(
@@ -1162,6 +1188,10 @@ fun NetPulseLiquidGlassScreen(
             captures = captures,
             tlsFailedUids = tlsFailedUids,
             selectedApps = selectedApps,
+            onOpenBypass = {
+                showAppPicker = false
+                showBypassSheet = true
+            },
             onConfirmSelection = { apps ->
                 val changed = apps.map { it.packageName }.toSet() != selectedApps.map { it.packageName }.toSet()
                 selectedApps = apps
@@ -1187,12 +1217,20 @@ fun NetPulseLiquidGlassScreen(
         CertManagerSheet(
             isCaInstalled = isCaInstalled,
             onDirectInstall = onInstallCa,
+            onOpenBypass = {
+                showCertSheet = false
+                showBypassSheet = true
+            },
             onDismiss = { showCertSheet = false }
         )
     }
 
     if (showLogSheet) {
         LogViewerSheet(onDismiss = { showLogSheet = false })
+    }
+
+    if (showBypassSheet) {
+        BypassManagerSheet(onDismiss = { showBypassSheet = false })
     }
 
     if (showUpdateDialog) {
@@ -1218,7 +1256,9 @@ fun NetPulseLiquidGlassScreen(
                         is DownloadResult.Success -> {
                             downloadedApkFile = dl.apkFile
                             isDownloadingUpdate = false
-                            if (AppUpdater.canInstallPackages(context)) {
+                            if (AppUpdater.isApkSignatureCompatible(context, dl.apkFile) == false) {
+                                updateError = "当前版本与新版本签名不同（如调试版升级正式版），无法直接覆盖。请先卸载旧版后再安装。"
+                            } else if (AppUpdater.canInstallPackages(context)) {
                                 AppUpdater.installApk(context, dl.apkFile)
                             } else {
                                 needInstallPermission = true
@@ -1233,7 +1273,9 @@ fun NetPulseLiquidGlassScreen(
                 }
             },
             onInstallApk = { apkFile ->
-                if (AppUpdater.canInstallPackages(context)) {
+                if (AppUpdater.isApkSignatureCompatible(context, apkFile) == false) {
+                    updateError = "当前版本与新版本签名不同（如调试版升级正式版），无法直接覆盖。请先卸载旧版后再安装。"
+                } else if (AppUpdater.canInstallPackages(context)) {
                     needInstallPermission = false
                     if (!AppUpdater.installApk(context, apkFile)) {
                         updateError = "无法调起系统安装器，请尝试通过浏览器下载安装"
@@ -1269,14 +1311,14 @@ fun NetPulseLiquidGlassScreen(
                 Text(
                     text = "开启后台悬浮球",
                     fontWeight = FontWeight.Bold,
-                    color = NetPulseColors.TextPrimary
+                    color = MuerzhiColors.TextPrimary
                 )
             },
             text = {
                 Text(
-                    text = "授予「显示在其他应用上层」权限后，切到其他软件时 NetPulse 会自动以悬浮球形式出现，方便随时点回查看抓包。",
+                    text = "授予「显示在其他应用上层」权限后，切到其他软件时 MUERZHI  扒手 会自动以悬浮球形式出现，方便随时点回查看抓包。",
                     fontSize = 13.sp,
-                    color = NetPulseColors.TextSecondary
+                    color = MuerzhiColors.TextSecondary
                 )
             },
             confirmButton = {
@@ -1285,7 +1327,7 @@ fun NetPulseLiquidGlassScreen(
                         showOverlayPrompt = false
                         openOverlayPermissionSettings(context)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NetPulseColors.LogoAmber)
+                    colors = ButtonDefaults.buttonColors(containerColor = MuerzhiColors.LogoAmber)
                 ) {
                     Text("去授权", color = Color.White)
                 }
@@ -1298,7 +1340,7 @@ fun NetPulseLiquidGlassScreen(
                         onToggleCapture(isRunning, selectedApps)
                     }
                 ) {
-                    Text("暂不，直接抓包", color = NetPulseColors.TextSecondary)
+                    Text("暂不，直接抓包", color = MuerzhiColors.TextSecondary)
                 }
             }
         )
@@ -1319,6 +1361,7 @@ fun NetPulseLiquidGlassScreen(
 fun CertManagerSheet(
     isCaInstalled: Boolean,
     onDirectInstall: () -> Unit,
+    onOpenBypass: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1345,15 +1388,15 @@ fun CertManagerSheet(
                     text = "CA 证书管理与安装",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = NetPulseColors.TextPrimary,
+                    color = MuerzhiColors.TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(
-                            if (isCaInstalled) NetPulseColors.StatusSuccess.copy(alpha = 0.14f)
-                            else NetPulseColors.StatusError.copy(alpha = 0.14f)
+                            if (isCaInstalled) MuerzhiColors.StatusSuccess.copy(alpha = 0.14f)
+                            else MuerzhiColors.StatusError.copy(alpha = 0.14f)
                         )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
@@ -1361,15 +1404,15 @@ fun CertManagerSheet(
                         text = if (isCaInstalled) "✓ 已安装" else "⚠ 未安装",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isCaInstalled) NetPulseColors.StatusSuccess else NetPulseColors.StatusError
+                        color = if (isCaInstalled) MuerzhiColors.StatusSuccess else MuerzhiColors.StatusError
                     )
                 }
             }
 
             Text(
-                text = "Android 11 及以上系统出于安全限制，通常禁止弹窗直接安装证书。请先点击下方「导出证书文件」，再到系统「设置 -> 安全 -> 加密与凭据 -> 安装证书 -> CA 证书」中选择导出的 NetPulse_CA.crt。",
+                text = "Android 11 及以上系统出于安全限制，通常禁止弹窗直接安装证书。请先点击下方「导出证书文件」，再到系统「设置 -> 安全 -> 加密与凭据 -> 安装证书 -> CA 证书」中选择导出的 MUERZHI_CA.crt。",
                 fontSize = 13.sp,
-                color = NetPulseColors.TextSecondary,
+                color = MuerzhiColors.TextSecondary,
                 lineHeight = 19.sp
             )
 
@@ -1381,19 +1424,19 @@ fun CertManagerSheet(
                     }
                 },
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = NetPulseColors.LogoAmber),
+                colors = ButtonDefaults.buttonColors(containerColor = MuerzhiColors.LogoAmber),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("1. 导出证书文件 (NetPulse_CA.crt)", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("1. 导出证书文件 (MUERZHI_CA.crt)", color = Color.White, fontWeight = FontWeight.Bold)
             }
 
             if (exportedPath != null) {
                 Text(
                     text = "✓ 已导出至：$exportedPath",
                     fontSize = 12.sp,
-                    color = NetPulseColors.StatusSuccess,
+                    color = MuerzhiColors.StatusSuccess,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -1407,19 +1450,32 @@ fun CertManagerSheet(
                     }
                 },
                 shape = CircleShape,
-                border = BorderStroke(1.dp, NetPulseColors.LogoAmber),
+                border = BorderStroke(1.dp, MuerzhiColors.LogoAmber),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.Settings, contentDescription = null, tint = NetPulseColors.LogoAmberDeep, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Settings, contentDescription = null, tint = MuerzhiColors.LogoAmberDeep, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("2. 打开系统安全设置去安装", color = NetPulseColors.LogoAmberDeep, fontWeight = FontWeight.SemiBold)
+                Text("2. 打开系统安全设置去安装", color = MuerzhiColors.LogoAmberDeep, fontWeight = FontWeight.SemiBold)
             }
 
             TextButton(
                 onClick = onDirectInstall,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                Text("尝试直接弹窗安装（仅旧版安卓/模拟器可用）", fontSize = 12.sp, color = NetPulseColors.TextSecondary)
+                Text("尝试直接弹窗安装（仅旧版安卓/模拟器可用）", fontSize = 12.sp, color = MuerzhiColors.TextSecondary)
+            }
+
+            HorizontalDivider(color = MuerzhiColors.LogoCream)
+
+            OutlinedButton(
+                onClick = onOpenBypass,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MuerzhiColors.LogoCream),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = MuerzhiColors.LogoAmberDeep, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("未 Root 防断网 · 管理旁路规则", color = MuerzhiColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -1457,14 +1513,14 @@ private fun exportCaCertificateToDownloads(context: Context): String? {
         Toast.makeText(context, "CA 证书尚未初始化", Toast.LENGTH_SHORT).show()
         return null
     }
-    val fileName = "NetPulse_CA.crt"
+    val fileName = "MUERZHI_CA.crt"
     return try {
         val bytes = pem.toByteArray(Charsets.UTF_8)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, "application/x-x509-ca-cert")
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/NetPulse")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/MUERZHI")
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("MediaStore insert failed")
@@ -1472,12 +1528,12 @@ private fun exportCaCertificateToDownloads(context: Context): String? {
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "NetPulse"
+                "MUERZHI"
             )
             dir.mkdirs()
             File(dir, fileName).writeBytes(bytes)
         }
-        val path = "Downloads/NetPulse/$fileName"
+        val path = "Downloads/MUERZHI/$fileName"
         Toast.makeText(context, "证书已导出到 $path", Toast.LENGTH_LONG).show()
         path
     } catch (e: Exception) {
@@ -1506,10 +1562,10 @@ fun UserGuideSheet(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "NetPulse 使用指南",
+                text = "MUERZHI  扒手 使用指南",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = NetPulseColors.TextPrimary
+                color = MuerzhiColors.TextPrimary
             )
             GuideStepCard(
                 step = "1",
@@ -1524,12 +1580,12 @@ fun UserGuideSheet(onDismiss: () -> Unit) {
             GuideStepCard(
                 step = "3",
                 title = "安装 CA 证书解密 HTTPS",
-                desc = "点击顶部盾牌图标安装「NetPulse Root CA」。注：Android 7.0+ 默认仅信任系统证书，部分第三方商业 App 如有证书绑定可能无法解密明文。"
+                desc = "点击顶部盾牌图标安装「MUERZHI Root CA」。注：Android 7.0+ 默认仅信任系统证书，部分第三方商业 App 如有证书绑定可能无法解密明文。"
             )
             GuideStepCard(
                 step = "4",
                 title = "预览图片/视频、复制链接与下载",
-                desc = "搜索框支持直接搜链接、参数或软件名。点开任意请求，可在「预览」页直接查看图片、播放视频、提取并复制链接，或点击「下载文件」保存到手机 Downloads/NetPulse 目录。"
+                desc = "搜索框支持直接搜链接、参数或软件名。点开任意请求，可在「预览」页直接查看图片、播放视频、提取并复制链接，或点击「下载文件」保存到手机 Downloads/MUERZHI 目录。"
             )
         }
     }
@@ -1542,7 +1598,7 @@ private fun GuideStepCard(step: String, title: String, desc: String) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFFFFF8EB))
-            .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(18.dp))
+            .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -1550,16 +1606,16 @@ private fun GuideStepCard(step: String, title: String, desc: String) {
             modifier = Modifier
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(NetPulseColors.LogoAmber),
+                .background(MuerzhiColors.LogoAmber),
             contentAlignment = Alignment.Center
         ) {
             Text(step, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NetPulseColors.TextPrimary)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MuerzhiColors.TextPrimary)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(desc, fontSize = 12.sp, color = NetPulseColors.TextSecondary, lineHeight = 18.sp)
+            Text(desc, fontSize = 12.sp, color = MuerzhiColors.TextSecondary, lineHeight = 18.sp)
         }
     }
 }
@@ -1614,13 +1670,13 @@ private fun AppIcon(
             modifier = Modifier
                 .size(size)
                 .clip(shape)
-                .background(NetPulseColors.LogoCream.copy(alpha = 0.45f)),
+                .background(MuerzhiColors.LogoCream.copy(alpha = 0.45f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.Apps,
                 contentDescription = null,
-                tint = NetPulseColors.LogoAmberDeep,
+                tint = MuerzhiColors.LogoAmberDeep,
                 modifier = Modifier.size(size * 0.55f)
             )
         }
@@ -1634,6 +1690,7 @@ fun AppCategorySheet(
     captures: List<CaptureItem>,
     tlsFailedUids: Set<Int>,
     selectedApps: List<InstalledAppInfo>,
+    onOpenBypass: () -> Unit,
     onConfirmSelection: (List<InstalledAppInfo>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1694,14 +1751,14 @@ fun AppCategorySheet(
                     text = "按软件分类 / 多选抓包",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = NetPulseColors.TextPrimary,
+                    color = MuerzhiColors.TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { showSystem = !showSystem }) {
                     Text(
                         text = if (showSystem) "隐藏系统应用" else "显示系统应用",
                         fontSize = 12.sp,
-                        color = NetPulseColors.LogoAmberDeep
+                        color = MuerzhiColors.LogoAmberDeep
                     )
                 }
             }
@@ -1723,20 +1780,20 @@ fun AppCategorySheet(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = NetPulseColors.LogoAmberDeep,
+                        tint = MuerzhiColors.LogoAmberDeep,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (appQuery.isEmpty()) {
-                            Text("搜索软件名或包名...", fontSize = 13.sp, color = NetPulseColors.TextSecondary)
+                            Text("搜索软件名或包名...", fontSize = 13.sp, color = MuerzhiColors.TextSecondary)
                         }
                         BasicTextField(
                             value = appQuery,
                             onValueChange = { appQuery = it },
                             singleLine = true,
-                            textStyle = TextStyle(color = NetPulseColors.TextPrimary, fontSize = 13.sp),
-                            cursorBrush = SolidColor(NetPulseColors.LogoAmberDeep),
+                            textStyle = TextStyle(color = MuerzhiColors.TextPrimary, fontSize = 13.sp),
+                            cursorBrush = SolidColor(MuerzhiColors.LogoAmberDeep),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1754,10 +1811,10 @@ fun AppCategorySheet(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (active) NetPulseColors.LogoAmber else Color(0xFFFFF8EB))
+                            .background(if (active) MuerzhiColors.LogoAmber else Color(0xFFFFF8EB))
                             .border(
                                 1.dp,
-                                if (active) NetPulseColors.LogoAmber else NetPulseColors.LogoCream,
+                                if (active) MuerzhiColors.LogoAmber else MuerzhiColors.LogoCream,
                                 CircleShape
                             )
                             .clickable { supportFilter = tab }
@@ -1767,9 +1824,24 @@ fun AppCategorySheet(
                             text = tab,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (active) Color.White else NetPulseColors.TextSecondary
+                            color = if (active) Color.White else MuerzhiColors.TextSecondary
                         )
                     }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MuerzhiColors.LogoAmber.copy(alpha = 0.14f))
+                        .clickable { onOpenBypass() }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "防断网旁路",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MuerzhiColors.LogoAmberDeep
+                    )
                 }
             }
 
@@ -1813,7 +1885,7 @@ fun AppCategorySheet(
                 }
             }
 
-            HorizontalDivider(color = NetPulseColors.LogoCream.copy(alpha = 0.7f))
+            HorizontalDivider(color = MuerzhiColors.LogoCream.copy(alpha = 0.7f))
 
             Row(
                 modifier = Modifier
@@ -1829,13 +1901,13 @@ fun AppCategorySheet(
                     shape = CircleShape,
                     border = BorderStroke(
                         1.dp,
-                        if (draftSelectedPackages.isNotEmpty()) NetPulseColors.LogoAmber else NetPulseColors.LogoCream
+                        if (draftSelectedPackages.isNotEmpty()) MuerzhiColors.LogoAmber else MuerzhiColors.LogoCream
                     )
                 ) {
                     Text(
                         text = "清空 (${draftSelectedPackages.size})",
                         fontSize = 13.sp,
-                        color = if (draftSelectedPackages.isNotEmpty()) NetPulseColors.LogoAmberDeep else NetPulseColors.TextSecondary
+                        color = if (draftSelectedPackages.isNotEmpty()) MuerzhiColors.LogoAmberDeep else MuerzhiColors.TextSecondary
                     )
                 }
                 Button(
@@ -1845,7 +1917,7 @@ fun AppCategorySheet(
                     },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NetPulseColors.LogoAmber,
+                        containerColor = MuerzhiColors.LogoAmber,
                         contentColor = Color.White
                     ),
                     modifier = Modifier.weight(1f)
@@ -1877,10 +1949,10 @@ private fun AppCategoryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) NetPulseColors.LogoCream.copy(alpha = 0.55f) else Color.White)
+            .background(if (selected) MuerzhiColors.LogoCream.copy(alpha = 0.55f) else Color.White)
             .border(
                 width = 1.dp,
-                color = if (selected) NetPulseColors.LogoAmber else NetPulseColors.LogoCream.copy(alpha = 0.6f),
+                color = if (selected) MuerzhiColors.LogoAmber else MuerzhiColors.LogoCream.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
@@ -1894,13 +1966,13 @@ private fun AppCategoryRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(NetPulseColors.LogoAmber.copy(alpha = 0.16f)),
+                    .background(MuerzhiColors.LogoAmber.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Apps,
                     contentDescription = null,
-                    tint = NetPulseColors.LogoAmberDeep,
+                    tint = MuerzhiColors.LogoAmberDeep,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1911,14 +1983,14 @@ private fun AppCategoryRow(
                 text = title,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
-                color = NetPulseColors.TextPrimary,
+                color = MuerzhiColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = NetPulseColors.TextSecondary,
+                color = MuerzhiColors.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1926,18 +1998,18 @@ private fun AppCategoryRow(
                 Spacer(modifier = Modifier.height(3.dp))
                 val (badgeBg, badgeFg, prefix) = when (supportLevel) {
                     CaptureSupportLevel.SUPPORTED -> Triple(
-                        NetPulseColors.StatusSuccess.copy(alpha = 0.12f),
-                        NetPulseColors.StatusSuccess,
+                        MuerzhiColors.StatusSuccess.copy(alpha = 0.12f),
+                        MuerzhiColors.StatusSuccess,
                         "✓ "
                     )
                     CaptureSupportLevel.LIMITED -> Triple(
-                        NetPulseColors.LogoAmber.copy(alpha = 0.16f),
-                        NetPulseColors.LogoAmberDeep,
+                        MuerzhiColors.LogoAmber.copy(alpha = 0.16f),
+                        MuerzhiColors.LogoAmberDeep,
                         "⚠ "
                     )
                     CaptureSupportLevel.UNSUPPORTED -> Triple(
-                        NetPulseColors.StatusError.copy(alpha = 0.12f),
-                        NetPulseColors.StatusError,
+                        MuerzhiColors.StatusError.copy(alpha = 0.12f),
+                        MuerzhiColors.StatusError,
                         "✕ "
                     )
                 }
@@ -1960,14 +2032,14 @@ private fun AppCategoryRow(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(NetPulseColors.LogoAmber.copy(alpha = 0.18f))
+                    .background(MuerzhiColors.LogoAmber.copy(alpha = 0.18f))
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "$count",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = NetPulseColors.LogoAmberDeep
+                    color = MuerzhiColors.LogoAmberDeep
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -1976,10 +2048,10 @@ private fun AppCategoryRow(
             modifier = Modifier
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(if (selected) NetPulseColors.LogoAmberDeep else Color.Transparent)
+                .background(if (selected) MuerzhiColors.LogoAmberDeep else Color.Transparent)
                 .border(
                     width = 1.5.dp,
-                    color = if (selected) NetPulseColors.LogoAmberDeep else NetPulseColors.TextSecondary.copy(alpha = 0.4f),
+                    color = if (selected) MuerzhiColors.LogoAmberDeep else MuerzhiColors.TextSecondary.copy(alpha = 0.4f),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -2023,11 +2095,19 @@ private fun GlassIconButton(
 
 @Composable
 fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
-    val statusColor = when (item.status) {
-        in 200..299 -> NetPulseColors.StatusSuccess
-        in 300..399 -> NetPulseColors.StatusRedirect
-        in 400..599 -> NetPulseColors.StatusError
-        else -> NetPulseColors.TextSecondary
+    val statusLabel = when {
+        item.isBypass -> "直通"
+        item.isTlsFailure -> "已旁路"
+        item.status > 0 -> item.status.toString()
+        else -> "-"
+    }
+    val statusColor = when {
+        item.isBypass -> MuerzhiColors.StatusSuccess
+        item.isTlsFailure -> MuerzhiColors.LogoAmberDeep
+        item.status in 200..299 -> MuerzhiColors.StatusSuccess
+        item.status in 300..399 -> MuerzhiColors.StatusRedirect
+        item.status in 400..599 -> MuerzhiColors.StatusError
+        else -> MuerzhiColors.TextSecondary
     }
 
     LiquidGlassCard(
@@ -2035,7 +2115,7 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        fillColor = NetPulseColors.GlassFill,
+        fillColor = MuerzhiColors.GlassFill,
         elevation = 6.dp
     ) {
         Row(
@@ -2051,19 +2131,19 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(NetPulseColors.LogoCream.copy(alpha = 0.65f))
+                        .background(MuerzhiColors.LogoCream.copy(alpha = 0.65f))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = item.method,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
-                        color = NetPulseColors.LogoBrown
+                        color = MuerzhiColors.LogoBrown
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = if (item.status > 0) item.status.toString() else "-",
+                    text = statusLabel,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     color = statusColor
@@ -2076,7 +2156,7 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                         text = item.host,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        color = NetPulseColors.TextPrimary,
+                        color = MuerzhiColors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -2086,7 +2166,7 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                         Icon(
                             imageVector = Icons.Rounded.Image,
                             contentDescription = "图片",
-                            tint = NetPulseColors.LogoAmberDeep,
+                            tint = MuerzhiColors.LogoAmberDeep,
                             modifier = Modifier.size(14.dp)
                         )
                     } else if (item.isVideo) {
@@ -2094,7 +2174,7 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                         Icon(
                             imageVector = Icons.Rounded.Videocam,
                             contentDescription = "视频",
-                            tint = NetPulseColors.LogoAmberDeep,
+                            tint = MuerzhiColors.LogoAmberDeep,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -2103,14 +2183,14 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(NetPulseColors.LogoAmber.copy(alpha = 0.16f))
+                                .background(MuerzhiColors.LogoAmber.copy(alpha = 0.16f))
                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) {
                             Text(
                                 text = appName,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = NetPulseColors.LogoAmberDeep,
+                                color = MuerzhiColors.LogoAmberDeep,
                                 maxLines = 1
                             )
                         }
@@ -2120,7 +2200,7 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                 Text(
                     text = item.path,
                     fontSize = 12.sp,
-                    color = NetPulseColors.TextSecondary,
+                    color = MuerzhiColors.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2132,13 +2212,13 @@ fun CaptureGlassRow(item: CaptureItem, appName: String?, onClick: () -> Unit) {
                     text = "${item.latencyMs}ms",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = NetPulseColors.LogoAmberDeep
+                    color = MuerzhiColors.LogoAmberDeep
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${item.resSize}B",
                     fontSize = 11.sp,
-                    color = NetPulseColors.TextSecondary
+                    color = MuerzhiColors.TextSecondary
                 )
             }
         }
@@ -2207,7 +2287,7 @@ fun CaptureDetailSheet(
                     text = "${appInfo.appName} (${appInfo.packageName})",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = NetPulseColors.LogoAmberDeep
+                    color = MuerzhiColors.LogoAmberDeep
                 )
                 Spacer(modifier = Modifier.height(4.dp))
             }
@@ -2215,7 +2295,7 @@ fun CaptureDetailSheet(
                 text = "${item.method} ${item.fullSchemeUrl}",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
-                color = NetPulseColors.TextPrimary,
+                color = MuerzhiColors.TextPrimary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2230,17 +2310,17 @@ fun CaptureDetailSheet(
                 OutlinedButton(
                     onClick = { copyToClipboard(context, item.fullSchemeUrl) },
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, NetPulseColors.LogoAmber),
+                    border = BorderStroke(1.dp, MuerzhiColors.LogoAmber),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = null,
-                        tint = NetPulseColors.LogoAmberDeep,
+                        tint = MuerzhiColors.LogoAmberDeep,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("复制链接", color = NetPulseColors.LogoAmberDeep, fontSize = 13.sp)
+                    Text("复制链接", color = MuerzhiColors.LogoAmberDeep, fontSize = 13.sp)
                 }
 
                 Button(
@@ -2258,7 +2338,7 @@ fun CaptureDetailSheet(
                         }
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = NetPulseColors.LogoAmber),
+                    colors = ButtonDefaults.buttonColors(containerColor = MuerzhiColors.LogoAmber),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
@@ -2272,6 +2352,49 @@ fun CaptureDetailSheet(
                 }
             }
 
+            val cleanHost = remember(item.host) { BypassRuleStore.normalizeDomainPattern(item.host) }
+            if (cleanHost.isNotEmpty()) {
+                var isManualBypassed by remember(cleanHost) {
+                    mutableStateOf(BypassRuleStore.getManualDomains(context).any { it == cleanHost })
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (isManualBypassed) {
+                            BypassRuleStore.removeManualDomain(context, cleanHost)
+                            NativeBridge.removeAutoBypassDomain(cleanHost)
+                            isManualBypassed = false
+                            Toast.makeText(context, "已恢复对 $cleanHost 的抓包", Toast.LENGTH_SHORT).show()
+                        } else {
+                            BypassRuleStore.addManualDomain(context, cleanHost)
+                            isManualBypassed = true
+                            Toast.makeText(context, "已永久旁路 $cleanHost（直通防断网）", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = CircleShape,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isManualBypassed) MuerzhiColors.StatusSuccess else MuerzhiColors.LogoCream
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SwapHoriz,
+                        contentDescription = null,
+                        tint = if (isManualBypassed) MuerzhiColors.StatusSuccess else MuerzhiColors.LogoAmberDeep,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isManualBypassed) "已永久旁路 $cleanHost（点击恢复抓包）" else "旁路此域名 $cleanHost（直通防断网）",
+                        fontSize = 12.sp,
+                        color = if (isManualBypassed) MuerzhiColors.StatusSuccess else MuerzhiColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             // Liquid Glass Segmented Pill Switcher: Preview | Request | Response
@@ -2279,7 +2402,7 @@ fun CaptureDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .background(NetPulseColors.LogoCream.copy(alpha = 0.45f))
+                    .background(MuerzhiColors.LogoCream.copy(alpha = 0.45f))
                     .padding(4.dp)
             ) {
                 listOf("预览", "请求", "响应").forEachIndexed { index, title ->
@@ -2297,7 +2420,7 @@ fun CaptureDetailSheet(
                             text = title,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) NetPulseColors.LogoAmberDeep else NetPulseColors.TextSecondary
+                            color = if (selected) MuerzhiColors.LogoAmberDeep else MuerzhiColors.TextSecondary
                         )
                     }
                 }
@@ -2317,7 +2440,7 @@ fun CaptureDetailSheet(
                                 BitmapFactory.decodeByteArray(resBytes, 0, resBytes.size)
                             }
                             if (bmp != null) {
-                                Text("图片预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                                Text("图片预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Image(
                                     bitmap = bmp.asImageBitmap(),
@@ -2328,7 +2451,7 @@ fun CaptureDetailSheet(
                                         .heightIn(max = 320.dp)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(Color(0xFFFFF8EB))
-                                        .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(18.dp))
+                                        .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(18.dp))
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
                             }
@@ -2352,7 +2475,7 @@ fun CaptureDetailSheet(
                                     .toMap()
                             }
 
-                            Text("视频预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                            Text("视频预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                             if (merged != null && (merged.segmentCount > 1 || !isLocalComplete)) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 val sizeMb = String.format("%.2f MB", merged.mergedBytes / (1024.0 * 1024.0))
@@ -2367,7 +2490,7 @@ fun CaptureDetailSheet(
                                 Text(
                                     text = statusMsg,
                                     fontSize = 11.sp,
-                                    color = if (isLocalComplete) NetPulseColors.StatusSuccess else NetPulseColors.LogoAmberDeep
+                                    color = if (isLocalComplete) MuerzhiColors.StatusSuccess else MuerzhiColors.LogoAmberDeep
                                 )
                             }
                             if (decryptedVideoFile != null || videoPlayError != null || item.fullSchemeUrl.contains("encfilekey", true)) {
@@ -2376,13 +2499,13 @@ fun CaptureDetailSheet(
                                     onClick = { showDecryptDialog = true },
                                     enabled = !isDecrypting,
                                     shape = CircleShape,
-                                    border = BorderStroke(1.dp, NetPulseColors.LogoAmber),
+                                    border = BorderStroke(1.dp, MuerzhiColors.LogoAmber),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = if (isDecrypting) "正在下载并解密..." else if (decryptedVideoFile != null) "重新输入 decodeKey 解密" else "输入 decodeKey 解密视频",
                                         fontSize = 12.sp,
-                                        color = NetPulseColors.LogoAmberDeep
+                                        color = MuerzhiColors.LogoAmberDeep
                                     )
                                 }
                             }
@@ -2392,14 +2515,14 @@ fun CaptureDetailSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(NetPulseColors.StatusError.copy(alpha = 0.08f))
-                                        .border(1.dp, NetPulseColors.StatusError.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                                        .background(MuerzhiColors.StatusError.copy(alpha = 0.08f))
+                                        .border(1.dp, MuerzhiColors.StatusError.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                                         .padding(14.dp)
                                 ) {
                                     Text(
                                         text = "播放器无法解码该视频（${videoPlayError}）。如果是微信视频号加密流（encfilekey），可点击上方「输入 decodeKey 解密视频」；或复制链接到外部工具处理。",
                                         fontSize = 12.sp,
-                                        color = NetPulseColors.StatusError
+                                        color = MuerzhiColors.StatusError
                                     )
                                 }
                             } else {
@@ -2471,7 +2594,7 @@ fun CaptureDetailSheet(
                             Spacer(modifier = Modifier.height(14.dp))
                         }
 
-                        Text("提取的链接 (${extractedLinks.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                        Text("提取的链接 (${extractedLinks.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                         Spacer(modifier = Modifier.height(6.dp))
                         extractedLinks.forEach { link ->
                             Row(
@@ -2480,7 +2603,7 @@ fun CaptureDetailSheet(
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(Color(0xFFFFF8EB))
-                                    .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(14.dp))
+                                    .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(14.dp))
                                     .clickable { copyToClipboard(context, link) }
                                     .padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -2489,7 +2612,7 @@ fun CaptureDetailSheet(
                                     text = link,
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = NetPulseColors.TextPrimary,
+                                    color = MuerzhiColors.TextPrimary,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -2498,7 +2621,7 @@ fun CaptureDetailSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.ContentCopy,
                                     contentDescription = "复制",
-                                    tint = NetPulseColors.LogoAmberDeep,
+                                    tint = MuerzhiColors.LogoAmberDeep,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -2506,7 +2629,7 @@ fun CaptureDetailSheet(
 
                         if (!item.isImage && !item.isVideo && resBodyText.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(14.dp))
-                            Text("内容预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                            Text("内容预览", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                             Spacer(modifier = Modifier.height(6.dp))
                             val prettyText = remember(item.id, resBodyText) {
                                 formatJsonIfPossible(resBodyText)
@@ -2516,7 +2639,7 @@ fun CaptureDetailSheet(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(Color(0xFFFFF8EB))
-                                    .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(16.dp))
+                                    .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(16.dp))
                                     .padding(12.dp)
                                     .horizontalScroll(rememberScrollState())
                             ) {
@@ -2524,7 +2647,7 @@ fun CaptureDetailSheet(
                                     text = prettyText,
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    color = NetPulseColors.TextPrimary
+                                    color = MuerzhiColors.TextPrimary
                                 )
                             }
                         }
@@ -2535,39 +2658,39 @@ fun CaptureDetailSheet(
                         val body = if (tabIndex == 1) reqBody else resBodyText.ifEmpty {
                             if (resBytes.isNotEmpty()) "[二进制媒体数据: ${resBytes.size} 字节，请切换到「预览」查看或点击「下载内容」]" else ""
                         }
-                        Text("Headers", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                        Text("Headers", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                         Spacer(modifier = Modifier.height(6.dp))
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xFFFFF8EB))
-                                .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(16.dp))
+                                .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(16.dp))
                                 .padding(12.dp)
                         ) {
                             if (headers.isEmpty()) {
-                                Text("(无)", fontSize = 12.sp, color = NetPulseColors.TextSecondary)
+                                Text("(无)", fontSize = 12.sp, color = MuerzhiColors.TextSecondary)
                             } else {
                                 headers.forEach { (k, v) ->
                                     Text(
                                         text = "$k: $v",
                                         fontSize = 12.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = NetPulseColors.TextPrimary
+                                        color = MuerzhiColors.TextPrimary
                                     )
                                 }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        Text("Body", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NetPulseColors.LogoAmberDeep)
+                        Text("Body", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MuerzhiColors.LogoAmberDeep)
                         Spacer(modifier = Modifier.height(6.dp))
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xFFFFF8EB))
-                                .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(16.dp))
+                                .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(16.dp))
                                 .padding(12.dp)
                                 .horizontalScroll(rememberScrollState())
                         ) {
@@ -2575,7 +2698,7 @@ fun CaptureDetailSheet(
                                 text = body.ifEmpty { "(空)" },
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
-                                color = NetPulseColors.TextPrimary
+                                color = MuerzhiColors.TextPrimary
                             )
                         }
                     }
@@ -2589,14 +2712,14 @@ fun CaptureDetailSheet(
             onDismissRequest = { if (!isDecrypting) showDecryptDialog = false },
             containerColor = Color(0xFFFFFDF9),
             title = {
-                Text("输入 decodeKey 解密视频", fontWeight = FontWeight.Bold, color = NetPulseColors.TextPrimary)
+                Text("输入 decodeKey 解密视频", fontWeight = FontWeight.Bold, color = MuerzhiColors.TextPrimary)
             },
             text = {
                 Column {
                     Text(
                         text = "微信视频号仅加密前 128 KB，输入对应的数字 decodeKey 后将通过 ISAAC-64 算法解密并播放。",
                         fontSize = 12.sp,
-                        color = NetPulseColors.TextSecondary
+                        color = MuerzhiColors.TextSecondary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -2659,14 +2782,14 @@ fun CaptureDetailSheet(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NetPulseColors.LogoAmber)
+                    colors = ButtonDefaults.buttonColors(containerColor = MuerzhiColors.LogoAmber)
                 ) {
                     Text("解密并播放", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDecryptDialog = false }) {
-                    Text("取消", color = NetPulseColors.TextSecondary)
+                    Text("取消", color = MuerzhiColors.TextSecondary)
                 }
             }
         )
@@ -2758,7 +2881,7 @@ private fun openOverlayPermissionSettings(context: Context) {
 
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("NetPulse URL", text))
+    cm.setPrimaryClip(ClipData.newPlainText("MUERZHI  扒手 URL", text))
     Toast.makeText(context, "已复制链接", Toast.LENGTH_SHORT).show()
 }
 
@@ -2941,7 +3064,7 @@ fun LogViewerSheet(onDismiss: () -> Unit) {
                     text = "运行与诊断日志 (${logs.size} 条)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = NetPulseColors.TextPrimary,
+                    color = MuerzhiColors.TextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(
@@ -2950,17 +3073,17 @@ fun LogViewerSheet(onDismiss: () -> Unit) {
                         logs = emptyList()
                     }
                 ) {
-                    Text("清空", fontSize = 12.sp, color = NetPulseColors.TextSecondary)
+                    Text("清空", fontSize = 12.sp, color = MuerzhiColors.TextSecondary)
                 }
                 Button(
                     onClick = {
                         val text = AppLogger.dumpText().ifBlank { "(暂无日志)" }
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("NetPulse Logs", text))
+                        cm.setPrimaryClip(ClipData.newPlainText("MUERZHI  扒手 Logs", text))
                         Toast.makeText(context, "已复制全部诊断日志", Toast.LENGTH_SHORT).show()
                     },
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = NetPulseColors.LogoAmber),
+                    colors = ButtonDefaults.buttonColors(containerColor = MuerzhiColors.LogoAmber),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Text("复制日志", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -2976,14 +3099,14 @@ fun LogViewerSheet(onDismiss: () -> Unit) {
                     .padding(bottom = 18.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFFFF8EB))
-                    .border(1.dp, NetPulseColors.LogoCream, RoundedCornerShape(16.dp))
+                    .border(1.dp, MuerzhiColors.LogoCream, RoundedCornerShape(16.dp))
                     .padding(12.dp)
             ) {
                 if (logs.isEmpty()) {
                     Text(
                         text = "暂无运行日志。启动抓包、切后台或预览视频后，详细运行信息与报错会记录在这里。",
                         fontSize = 12.sp,
-                        color = NetPulseColors.TextSecondary
+                        color = MuerzhiColors.TextSecondary
                     )
                 } else {
                     LazyColumn(
@@ -2992,9 +3115,9 @@ fun LogViewerSheet(onDismiss: () -> Unit) {
                     ) {
                         items(logs.asReversed()) { line ->
                             val lineColor = when {
-                                "[E/" in line -> NetPulseColors.StatusError
-                                "[W/" in line -> NetPulseColors.LogoAmberDeep
-                                else -> NetPulseColors.TextPrimary
+                                "[E/" in line -> MuerzhiColors.StatusError
+                                "[W/" in line -> MuerzhiColors.LogoAmberDeep
+                                else -> MuerzhiColors.TextPrimary
                             }
                             Text(
                                 text = line,
@@ -3018,13 +3141,13 @@ internal fun saveFileToDownloads(
     isMerged: Boolean
 ) {
     val suffix = if (isMerged) "_merged" else ""
-    val fileName = "netpulse_${item.id}$suffix.mp4"
+    val fileName = "muerzhi_${item.id}$suffix.mp4"
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, item.contentType.ifBlank { "video/mp4" })
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/NetPulse")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/MUERZHI")
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("MediaStore insert failed")
@@ -3034,12 +3157,12 @@ internal fun saveFileToDownloads(
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "NetPulse"
+                "MUERZHI"
             )
             dir.mkdirs()
             sourceFile.copyTo(File(dir, fileName), overwrite = true)
         }
-        Toast.makeText(context, "已保存到 Downloads/NetPulse/$fileName", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "已保存到 Downloads/MUERZHI/$fileName", Toast.LENGTH_LONG).show()
     } catch (e: Exception) {
         Toast.makeText(context, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
     }
@@ -3056,13 +3179,13 @@ internal fun saveBytesToDownloads(context: Context, item: CaptureItem, bytes: By
         item.contentType.contains("html", true) -> "html"
         else -> "bin"
     }
-    val fileName = "netpulse_${item.id}.$ext"
+    val fileName = "muerzhi_${item.id}.$ext"
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, item.contentType.ifBlank { "application/octet-stream" })
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/NetPulse")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/MUERZHI")
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("MediaStore insert failed")
@@ -3070,12 +3193,12 @@ internal fun saveBytesToDownloads(context: Context, item: CaptureItem, bytes: By
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "NetPulse"
+                "MUERZHI"
             )
             dir.mkdirs()
             File(dir, fileName).writeBytes(bytes)
         }
-        Toast.makeText(context, "已保存到 Downloads/NetPulse/$fileName", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "已保存到 Downloads/MUERZHI/$fileName", Toast.LENGTH_LONG).show()
     } catch (e: Exception) {
         Toast.makeText(context, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
     }

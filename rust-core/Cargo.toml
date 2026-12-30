@@ -1,11 +1,11 @@
 [package]
-name = "netpulse_core"
+name = "muerzhi_core"
 version = "0.1.0"
 edition = "2021"
-description = "High-performance, low-memory, extensible packet capture & MITM core for NetPulse"
+description = "High-performance, low-memory, extensible packet capture & MITM core for MUERZHI  扒手"
 
 [lib]
-name = "netpulse_core"
+name = "muerzhi_core"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

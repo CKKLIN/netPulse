@@ -1,4 +1,4 @@
-# NetPulse
+# MUERZHI  扒手
 
 高性能、低资源占用的安卓网络抓包软件（**Rust 原生内核 + Kotlin/Jetpack Compose UI**）。
 
@@ -9,7 +9,7 @@
   - `src/storage.rs`：有界内存索引 + 流式磁盘 Slab 存储（防止大 Body 导致 OOM）
   - `src/pipeline.rs`：可扩展的 `TrafficInterceptor` 拦截器与域名旁路/阻断规则
   - `src/proxy.rs`：异步 `tokio` HTTP/HTTPS MITM 与零拷贝直通代理
-  - `src/lib.rs`：`NetPulseEngine` 与 Android JNI 绑定
+  - `src/lib.rs`：`MuerzhiEngine` 与 Android JNI 绑定
 - `android/`：Android 客户端工程（Kotlin + Jetpack Compose + `VpnService`）
 
 ## 编译与测试

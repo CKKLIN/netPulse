@@ -1,8 +1,11 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +43,7 @@ sealed interface DownloadResult {
 
 object AppUpdater {
     private const val TAG = "AppUpdater"
-    private const val PREFS_NAME = "netpulse_updater"
+    private const val PREFS_NAME = "muerzhi_updater"
     private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
     private const val KEY_IGNORED_VERSION = "ignored_version"
     private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
@@ -85,7 +88,7 @@ object AppUpdater {
         try {
             conn = openConnectionWithRedirects(apiUrl) { c ->
                 c.setRequestProperty("Accept", "application/vnd.github+json")
-                c.setRequestProperty("User-Agent", "NetPulse-Android/$currentVersion")
+                c.setRequestProperty("User-Agent", "MUERZHI-Android/$currentVersion")
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
@@ -136,7 +139,7 @@ object AppUpdater {
             val expectedSha256 = release.sha256Url?.let { fetchExpectedSha256(it) }
 
             conn = openConnectionWithRedirects(release.apkUrl) { c ->
-                c.setRequestProperty("User-Agent", "NetPulse-Android/${BuildConfig.VERSION_NAME}")
+                c.setRequestProperty("User-Agent", "MUERZHI-Android/${BuildConfig.VERSION_NAME}")
             }
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -207,6 +210,88 @@ object AppUpdater {
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
             Uri.parse("package:${context.packageName}")
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun isApkSignatureCompatible(context: Context, apkFile: File): Boolean? {
+        return runCatching {
+            val pm = context.packageManager
+            val installedDigests = getInstalledCertDigests(pm, context.packageName)
+            val archiveInfo = getArchiveCertInfo(pm, apkFile.absolutePath) ?: return null
+            if (archiveInfo.first != null && archiveInfo.first != context.packageName) {
+                return false
+            }
+            val archiveDigests = archiveInfo.second
+            if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return null
+            installedDigests.any { it in archiveDigests }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getInstalledCertDigests(pm: PackageManager, pkgName: String): Set<String> {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    pkgName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else {
+                pm.getPackageInfo(pkgName, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+        } else {
+            pm.getPackageInfo(pkgName, PackageManager.GET_SIGNATURES)
+        }
+        return extractCertDigests(info)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getArchiveCertInfo(pm: PackageManager, apkPath: String): Pair<String?, Set<String>>? {
+        var info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+                )
+            } else {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNING_CERTIFICATES)
+            }
+        } else {
+            pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES)
+        }
+        var digests = extractCertDigests(info)
+        if (digests.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val legacyInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNATURES.toLong())
+                )
+            } else {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.GET_SIGNATURES)
+            }
+            if (info == null) info = legacyInfo
+            digests = extractCertDigests(legacyInfo)
+        }
+        if (info == null) return null
+        return info.packageName to digests
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractCertDigests(info: PackageInfo?): Set<String> {
+        if (info == null) return emptySet()
+        val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val si = info.signingInfo
+            when {
+                si == null -> info.signatures
+                si.hasMultipleSigners() -> si.apkContentsSigners
+                else -> si.signingCertificateHistory ?: si.apkContentsSigners
+            }
+        } else {
+            info.signatures
+        } ?: return emptySet()
+
+        val md = MessageDigest.getInstance("SHA-256")
+        return signers.map { sig ->
+            md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
 
     fun installApk(context: Context, apkFile: File): Boolean {
         return runCatching {
@@ -308,7 +393,7 @@ object AppUpdater {
     private fun fetchExpectedSha256(url: String): String? {
         return runCatching {
             val conn = openConnectionWithRedirects(url) { c ->
-                c.setRequestProperty("User-Agent", "NetPulse-Android/${BuildConfig.VERSION_NAME}")
+                c.setRequestProperty("User-Agent", "MUERZHI-Android/${BuildConfig.VERSION_NAME}")
             }
             try {
                 if (conn.responseCode !in 200..299) return@runCatching null

@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.content.Context
 import android.util.Log
@@ -21,7 +21,7 @@ object AppLogger {
     private var logFile: File? = null
 
     fun init(context: Context) {
-        val file = File(context.applicationContext.filesDir, "netpulse_diag.log")
+        val file = File(context.applicationContext.filesDir, "muerzhi_diag.log")
         logFile = file
         if (file.exists() && file.length() > MAX_FILE_BYTES) {
             runCatching { file.writeText("") }
@@ -29,17 +29,17 @@ object AppLogger {
     }
 
     fun i(tag: String, msg: String) {
-        Log.i("NetPulse/$tag", msg)
+        Log.i("Muerzhi/$tag", msg)
         append("I", tag, msg)
     }
 
     fun w(tag: String, msg: String) {
-        Log.w("NetPulse/$tag", msg)
+        Log.w("Muerzhi/$tag", msg)
         append("W", tag, msg)
     }
 
     fun e(tag: String, msg: String, err: Throwable? = null) {
-        Log.e("NetPulse/$tag", msg, err)
+        Log.e("Muerzhi/$tag", msg, err)
         val detail = if (err != null) "$msg | ${err.javaClass.simpleName}: ${err.message}" else msg
         append("E", tag, detail)
     }

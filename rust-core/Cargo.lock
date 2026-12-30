@@ -268,7 +268,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "netpulse_core"
+name = "muerzhi_core"
 version = "0.1.0"
 dependencies = [
  "bytes",

@@ -80,7 +80,7 @@ impl CertManager {
         ];
         let mut dn = DistinguishedName::new();
         dn.push(DnType::CommonName, common_name);
-        dn.push(DnType::OrganizationName, "NetPulse Local Capture");
+        dn.push(DnType::OrganizationName, "MUERZHI Local Capture");
         params.distinguished_name = dn;
 
         let ca_cert = params.self_signed(&ca_key)?;
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn generates_ca_and_leaf_configs() {
-        let mgr = CertManager::generate_new("NetPulse Test CA").unwrap();
+        let mgr = CertManager::generate_new("MUERZHI Test CA").unwrap();
         assert!(mgr.ca_pem().contains("BEGIN CERTIFICATE"));
         let cfg1 = mgr.server_config_for("api.example.com").unwrap();
         let cfg2 = mgr.server_config_for("api.example.com:443").unwrap();
@@ -163,10 +163,10 @@ mod tests {
 
     #[test]
     fn persists_ca_across_reloads() {
-        let dir = std::env::temp_dir().join("netpulse_ca_persist_test");
+        let dir = std::env::temp_dir().join("muerzhi_ca_persist_test");
         let _ = std::fs::remove_dir_all(&dir);
-        let mgr1 = CertManager::load_or_generate(&dir, "NetPulse Test CA").unwrap();
-        let mgr2 = CertManager::load_or_generate(&dir, "NetPulse Test CA").unwrap();
+        let mgr1 = CertManager::load_or_generate(&dir, "MUERZHI Test CA").unwrap();
+        let mgr2 = CertManager::load_or_generate(&dir, "MUERZHI Test CA").unwrap();
         assert_eq!(mgr1.ca_pem(), mgr2.ca_pem());
         let _ = std::fs::remove_dir_all(&dir);
     }

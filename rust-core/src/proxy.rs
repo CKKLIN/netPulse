@@ -3,12 +3,71 @@ use crate::pipeline::{HttpMessage, HttpResponseMessage, Pipeline, RouteAction};
 use crate::storage::{CaptureStore, CaptureSummary};
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, RootCertStore};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::{TlsAcceptor, TlsConnector};
 use tracing::{debug, warn};
+
+const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const TLS_ACCEPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+struct CountingStream<S> {
+    inner: S,
+    read_bytes: Arc<AtomicU64>,
+}
+
+impl<S> CountingStream<S> {
+    fn new(inner: S) -> (Self, Arc<AtomicU64>) {
+        let counter = Arc::new(AtomicU64::new(0));
+        (
+            Self {
+                inner,
+                read_bytes: Arc::clone(&counter),
+            },
+            counter,
+        )
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for CountingStream<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let before = buf.filled().len();
+        let res = Pin::new(&mut self.inner).poll_read(cx, buf);
+        let after = buf.filled().len();
+        if after > before {
+            self.read_bytes
+                .fetch_add((after - before) as u64, Ordering::Relaxed);
+        }
+        res
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for CountingStream<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
 
 /// High-performance async HTTP/HTTPS MITM proxy with zero-copy bypass.
 pub struct ProxyServer {
@@ -103,27 +162,125 @@ impl ProxyServer {
                     return Ok(());
                 }
                 RouteAction::Bypass => {
-                    let mut upstream = TcpStream::connect((host.as_str(), port)).await?;
-                    client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
-                    let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
+                    let start = Instant::now();
+                    let mut upstream = match tokio::time::timeout(
+                        UPSTREAM_CONNECT_TIMEOUT,
+                        TcpStream::connect((host.as_str(), port)),
+                    )
+                    .await
+                    {
+                        Ok(Ok(s)) => s,
+                        Ok(Err(e)) => {
+                            let _ = client.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n").await;
+                            return Err(Box::new(e));
+                        }
+                        Err(_) => {
+                            let _ = client.write_all(b"HTTP/1.1 504 Gateway Timeout\r\n\r\n").await;
+                            return Ok(());
+                        }
+                    };
+                    client
+                        .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                        .await?;
+
+                    let record_id = self.store.alloc_id();
+                    self.store.push_summary(CaptureSummary {
+                        id: record_id,
+                        timestamp_ms: now_unix_ms(),
+                        uid,
+                        protocol: "BYPASS".into(),
+                        method: "PASS".into(),
+                        host: host.clone(),
+                        path: format!(":{port} · 直通透传"),
+                        status: 0,
+                        latency_ms: 0,
+                        req_size: 0,
+                        res_size: 0,
+                        req_headers: Vec::new(),
+                        res_headers: vec![("X-Muerzhi-Mode".into(), "bypass-tunnel".into())],
+                        req_body_ref: None,
+                        res_body_ref: None,
+                    });
+
+                    let (up_bytes, down_bytes) =
+                        tokio::io::copy_bidirectional(&mut client, &mut upstream)
+                            .await
+                            .unwrap_or((0, 0));
+                    self.store.update_tunnel_stats(
+                        record_id,
+                        start.elapsed().as_millis() as u64,
+                        up_bytes,
+                        down_bytes,
+                    );
                     return Ok(());
                 }
                 RouteAction::Inspect => {
-                    client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
+                    let start = Instant::now();
+                    client
+                        .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                        .await?;
                     let server_cfg = self.cert_mgr.server_config_for(&host)?;
                     let acceptor = TlsAcceptor::from(server_cfg);
-                    let mut tls_client = match acceptor.accept(client).await {
-                        Ok(s) => s,
-                        Err(e) => {
-                            self.store.record_tls_failure(uid);
+                    let (counting_client, read_counter) = CountingStream::new(client);
+
+                    let accept_res = tokio::time::timeout(
+                        TLS_ACCEPT_TIMEOUT,
+                        acceptor.accept(counting_client),
+                    )
+                    .await;
+
+                    let mut tls_client = match accept_res {
+                        Ok(Ok(s)) => s,
+                        Ok(Err(e)) => {
+                            if read_counter.load(Ordering::Relaxed) > 0 {
+                                self.store.record_tls_failure(uid);
+                                self.pipeline.notify_tls_client_failure(&host);
+                                self.store.push_summary(CaptureSummary {
+                                    id: self.store.alloc_id(),
+                                    timestamp_ms: now_unix_ms(),
+                                    uid,
+                                    protocol: "TLS-ERR".into(),
+                                    method: "TLS".into(),
+                                    host: host.clone(),
+                                    path: format!(":{port} · 证书被拒，已自动旁路后续连接"),
+                                    status: 0,
+                                    latency_ms: start.elapsed().as_millis() as u64,
+                                    req_size: read_counter.load(Ordering::Relaxed),
+                                    res_size: 0,
+                                    req_headers: Vec::new(),
+                                    res_headers: vec![
+                                        ("X-Muerzhi-Mode".into(), "auto-bypass-triggered".into()),
+                                        ("X-Muerzhi-Error".into(), e.to_string()),
+                                    ],
+                                    req_body_ref: None,
+                                    res_body_ref: None,
+                                });
+                            }
                             return Err(Box::new(e));
+                        }
+                        Err(_) => {
+                            if read_counter.load(Ordering::Relaxed) > 0 {
+                                self.store.record_tls_failure(uid);
+                                self.pipeline.notify_tls_client_failure(&host);
+                            }
+                            return Ok(());
                         }
                     };
 
-                    let upstream = TcpStream::connect((host.as_str(), port)).await?;
+                    let upstream = tokio::time::timeout(
+                        UPSTREAM_CONNECT_TIMEOUT,
+                        TcpStream::connect((host.as_str(), port)),
+                    )
+                    .await
+                    .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "upstream tcp timeout"))??;
                     let connector = TlsConnector::from(Arc::clone(&self.tls_client_cfg));
                     let server_name = ServerName::try_from(host.clone())?;
-                    let mut tls_upstream = connector.connect(server_name, upstream).await?;
+                    let mut tls_upstream = tokio::time::timeout(
+                        UPSTREAM_CONNECT_TIMEOUT,
+                        connector.connect(server_name, upstream),
+                    )
+                    .await
+                    .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "upstream tls timeout"))??;
 
                     self.relay_http_stream(&mut tls_client, &mut tls_upstream, "HTTPS", &host, uid, None)
                         .await?;
@@ -152,7 +309,12 @@ impl ProxyServer {
             return Ok(());
         }
 
-        let mut upstream = TcpStream::connect((host.as_str(), port)).await?;
+        let mut upstream = tokio::time::timeout(
+            UPSTREAM_CONNECT_TIMEOUT,
+            TcpStream::connect((host.as_str(), port)),
+        )
+        .await
+        .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "upstream tcp timeout"))??;
         self.relay_http_stream(&mut client, &mut upstream, "HTTP", &host, uid, Some(head))
             .await?;
         Ok(())
@@ -225,14 +387,12 @@ impl ProxyServer {
             let mut parsed_res = parse_http_response_message(&res_buf);
             self.pipeline.process_response(&parsed_req, &mut parsed_res);
 
+            let res_status = parsed_res.status;
             let res_wants_close = has_connection_close(&parsed_res.headers);
             let req_body_ref = self.store.write_payload(&parsed_req.body)?;
             let res_body_ref = self.store.write_payload(&parsed_res.body)?;
 
-            let ts = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64;
+            let ts = now_unix_ms();
 
             self.store.push_summary(CaptureSummary {
                 id: self.store.alloc_id(),
@@ -242,7 +402,7 @@ impl ProxyServer {
                 method: parsed_req.method,
                 host: parsed_req.host,
                 path: parsed_req.path,
-                status: parsed_res.status,
+                status: res_status,
                 latency_ms: start.elapsed().as_millis() as u64,
                 req_size: req_buf.len() as u64,
                 res_size: res_buf.len() as u64,
@@ -252,6 +412,11 @@ impl ProxyServer {
                 res_body_ref,
             });
 
+            if res_status == 101 {
+                let _ = tokio::io::copy_bidirectional(client, upstream).await;
+                break;
+            }
+
             if upstream_eof || req_wants_close || res_wants_close || res_buf.len() > 32 * 1024 * 1024 {
                 break;
             }
@@ -259,6 +424,13 @@ impl ProxyServer {
 
         Ok(())
     }
+}
+
+fn now_unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 fn resolve_uid_for_port(src_port: u16) -> i32 {

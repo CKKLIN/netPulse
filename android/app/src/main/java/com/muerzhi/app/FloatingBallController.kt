@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -36,7 +36,7 @@ import kotlin.math.abs
  */
 object FloatingBallController {
     const val EXTRA_PREVIEW_CAPTURE_ID = "preview_capture_id"
-    private const val PREFS_NAME = "netpulse_prefs"
+    private const val PREFS_NAME = "muerzhi_prefs"
     private const val KEY_FLOATING_ENABLED = "floating_ball_enabled"
 
     private var windowManager: WindowManager? = null
@@ -303,7 +303,7 @@ object FloatingBallController {
             orientation = LinearLayout.VERTICAL
         }
         val titleText = TextView(appCtx).apply {
-            text = "NetPulse 实时抓包"
+            text = "MUERZHI  扒手 实时抓包"
             setTextColor(Color.parseColor("#2B1D0E"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTypeface(null, Typeface.BOLD)
@@ -419,7 +419,7 @@ object FloatingBallController {
         if (detail == null) {
             panelBackBtn?.visibility = View.GONE
             panelHomeBtn?.visibility = View.VISIBLE
-            panelTitleText?.text = "NetPulse 实时抓包"
+            panelTitleText?.text = "MUERZHI  扒手 实时抓包"
         } else {
             panelBackBtn?.visibility = View.VISIBLE
             panelHomeBtn?.visibility = View.GONE
@@ -464,7 +464,7 @@ object FloatingBallController {
         }
         cachedAllCaptures = captures
 
-        val running = NetPulseVpnService.isRunning
+        val running = MuerzhiVpnService.isRunning
         panelStatusText?.text = if (running) {
             "抓包运行中 · 最新 ${captures.size} 条 (点击条目预览)"
         } else {
@@ -841,7 +841,7 @@ object FloatingBallController {
 
     private fun copyUrl(context: Context, url: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("NetPulse URL", url))
+        cm.setPrimaryClip(ClipData.newPlainText("MUERZHI  扒手 URL", url))
         Toast.makeText(context, "已复制链接", Toast.LENGTH_SHORT).show()
     }
 
@@ -880,7 +880,7 @@ object FloatingBallController {
     }
 
     private fun updateBallState() {
-        val running = NetPulseVpnService.isRunning
+        val running = MuerzhiVpnService.isRunning
         val density = ballView?.resources?.displayMetrics?.density ?: return
         val accentColor = if (running) Color.parseColor("#2E9E5B") else Color.parseColor("#E8A642")
 

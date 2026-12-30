@@ -1,4 +1,4 @@
-package com.netpulse.app
+package com.muerzhi.app
 
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ class UsageStatsReporterTest {
 
     @Test
     fun sha256Hex_matchesSpecLengthAndLowercaseHex() {
-        val deviceId = UsageStatsReporter.sha256Hex("netpulse:sample-android-id").substring(0, 16)
+        val deviceId = UsageStatsReporter.sha256Hex("muerzhi:sample-android-id").substring(0, 16)
         assertEquals(16, deviceId.length)
         assertTrue(deviceId.matches(Regex("^[0-9a-f]{16}$")))
     }
